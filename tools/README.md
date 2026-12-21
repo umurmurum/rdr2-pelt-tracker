@@ -10,7 +10,7 @@ These scripts aren't part of the app. They rebuild its generated files.
 
 ## Habitats from the strategy guide
 
-`guide/` holds the pipeline that built `habitats.js` from `guide_RDR2.pdf` (git-ignored). It was written for a one-off run, and the scripts hard-code a temporary working folder, so treat them as a record of the method:
+`guide/` holds the pipeline that built `habitats.js` from `guide_RDR2.pdf` (git-ignored). It was written for a one-off run, and the scripts keep their intermediate files in a working folder (`WORK`, default `/tmp/pelt-guide-work`), so treat them as a record of the method:
 
 1. `pdfimages -j` extracts the page images, and `ocr.swift` reads their text with macOS Vision.
 2. `frames.swift` finds the borders of the small habitat maps on pages 74–80.

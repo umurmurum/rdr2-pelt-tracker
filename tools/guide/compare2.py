@@ -1,6 +1,7 @@
-import json, re, math
-S='/private/tmp/claude-501/s/600373573817/scratchpad'
-src=open('/Users/kevin/Documents/Projects/RDR2 Pelt Tracker/data.js').read()
+import json, re, math, os
+# Working folder for the guide pipeline's intermediate files (set WORK to change it).
+S=os.environ.get('WORK', '/tmp/pelt-guide-work')
+src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data.js')).read()
 def jsobj(n):
     m=re.search(r'window\.%s = (\{.*?\n\});'%n, src, re.S); t=re.sub(r'//.*','',m.group(1)); t=re.sub(r',\s*([}\]])',r'\1',t); return json.loads(t)
 SP=jsobj('SPOTS'); AN=jsobj('ANIMALS')

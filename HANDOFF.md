@@ -1,9 +1,9 @@
-# Handoff notes for Claude
+# Handoff notes
 
 Read this first when you continue this project in a new session.
 
 ## What this is
-A local web app for tracking RDR2 story-mode Trapper items and Pearson camp upgrades. Open `index.html` in a browser. There's no build step and no server. It needs internet for Leaflet (cdnjs) and Inter (Google Fonts). The Claude browser pane can't run it from a file: serve the folder with `python3 -m http.server 8765 --bind 127.0.0.1 --directory <project>` and open http://127.0.0.1:8765/.
+A local web app for tracking RDR2 story-mode Trapper items and Pearson camp upgrades. Open `index.html` in a browser. There's no build step and no server. It needs internet for Leaflet (cdnjs) and Inter (Google Fonts). Some embedded browser previews can't run it from a file: serve the folder with `python3 -m http.server 8765 --bind 127.0.0.1 --directory <project>` and open http://127.0.0.1:8765/.
 
 - `data.js`: hand-kept data.
   - `ITEMS`: recipes.
@@ -49,7 +49,7 @@ A local web app for tracking RDR2 story-mode Trapper items and Pearson camp upgr
 - **Best areas** live in the Journal and follow the hunting marks, not in the Wildlife tab. Needed-part counts are still deferred to a future Planner module.
 - **Scope:** legendary animals are in scope. Guarma is out (story-only).
 - **Data:** never invent recipe or habitat data. The official guide is the top source.
-- **Working style:** the user prefers correcting a working build over long planning. They are also using this project to learn Claude Code agents.
+- **Working style:** the user prefers correcting a working build over long planning. They are also using this project to learn how coding agents work.
 
 ## Known gaps / next candidates
 - A Planner module with needed-part counts, building on Best Areas.

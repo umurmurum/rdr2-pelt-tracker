@@ -1,5 +1,6 @@
 #!/bin/zsh
-S=/private/tmp/claude-501/s/600373573817/scratchpad
+# Working folder for the guide pipeline's intermediate files (set WORK to change it).
+S="${WORK:-/tmp/pelt-guide-work}"
 cd $S/tools
 out=$S/habitats.jsonl; : > $out
 frames=()
