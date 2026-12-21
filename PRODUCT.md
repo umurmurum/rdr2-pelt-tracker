@@ -7,7 +7,7 @@
 web
 
 ## Stack
-delegated: static HTML/CSS/JS opened locally from this folder, plus Leaflet for the map. It needs no build step and no server, and it suits a one-person local tool.
+delegated: static HTML/CSS/JS with its own WebGL2 map engine and no libraries. It needs no build step and no server: open it from this folder, or host the folder as it is.
 
 ## Users
 One player working toward story-mode completion in Red Dead Redemption 2. The tracker sits on a second monitor beside the game and gets glanced at between hunts.
@@ -19,7 +19,7 @@ It tracks every Trapper item (legendary pelts included) and every Pearson camp u
 Community spreadsheets are static, and RDOMap is clunky. This tool connects three things: the items you want → the parts they need → the regions that supply the most of those parts. The player can flag the sets they care about as "to be hunted", and the tool ranks regions by how many still-needed parts they offer.
 
 ## Operating Context
-- Used during play, on a second monitor, with mouse input and short glances.
+- Used during play, on a second monitor or a phone, with short glances.
 - Two hunting modes:
   - Area-first: pick the region that covers the most flagged needs.
   - Item-first: chase one specific item the player wants badly.
@@ -33,11 +33,11 @@ Community spreadsheets are static, and RDOMap is clunky. This tool connects thre
 - Trapper items need perfect pelts. Pearson accepts any quality.
 - Legendary animals are in scope.
 - Guarma is out of scope: it's story-only, and nothing in it is needed for completion.
-- Data sources: IGN's Trapper guide and Camp Upgrade guide, plus RDO map resources for habitats. Recipe data is never written from memory, and anything unconfirmed is marked unverified.
-- Runs locally only and is not hosted.
+- Data sources: the official Piggyback guide for recipes, prices, habitats, legendary start points and trapper stalls, with rdr2.org and Shacknews as cross-checks. Recipe data is never written from memory.
+- Runs locally. It is ready to host as a mobile site, but isn't hosted yet.
 
 ## Evidence on Hand
-- The player's own full map image, now 10000×9417 (`map.jpg`), served as tiles.
+- The player's own full map image, 10000×9417 (`map.jpg`), redrawn as vector shapes in `map-data.js`.
 - The player's spreadsheet of trapper feather and hide totals, plus Pearson's hides, antlers and carcasses per animal. This is a cross-check for the IGN data.
 - The official Piggyback strategy guide (PDF, local only). Its habitat maps are the source of `habitats.js`.
 

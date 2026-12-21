@@ -1,0 +1,92 @@
+"""Catalogue of every place name printed on map.jpg.
+
+Coordinates were read off eight working crops of the map (origin in map.jpg pixels, drawn at 62%), so each entry is
+(crop, ...) in crop pixels; src() converts to map.jpg pixels. BOXED labels give a box around the text; SPREAD labels
+give the center of every letter (curved or widely spaced lettering).
+"""
+CROPS = {"q1": (3300, 700), "q2": (6300, 900), "q3": (3400, 2900), "q4": (6400, 2900),
+         "q5": (3900, 4000), "q6": (6600, 3900), "q7": (0, 5300), "q8": (2300, 5200)}
+K = 0.62
+def src(q, x, y):
+    ox, oy = CROPS[q]; return ox + x / K, oy + y / K
+
+# text ("|" = line break), kind, crop, box
+BOXED = [
+ ("Glacier","water","q1",1028,212,1102,240),("Spider Gorge","water","q1",1140,262,1168,390),
+ ("Deadboot Creek","water","q1",820,600,885,730),("Spider Gorge","water","q1",908,645,1008,748),
+ ("Cairn|Lake","water","q1",1274,618,1325,655),("TEMPEST RIM","land","q1",1606,668,1702,686),
+ ("Cotorra|Springs","water","q1",1926,850,1994,886),("Lake|Isabella","water","q1",876,948,944,985),
+ ("Barrow|Lagoon","water","q1",1300,980,1366,1018),("Beartooth","water","q1",1034,1000,1076,1090),
+ ("Beck","water","q1",1110,1153,1144,1200),("MOUNT HAGEN","land","q1",960,1122,1089,1145),
+ ("WINDOW|ROCK","land","q1",1752,986,1826,1026),("GRANITE PASS","land","q1",1762,920,1858,974),
+ ("Whinyard","water","q1",1740,856,1796,932),("Strait","water","q1",1799,945,1838,994),
+ ("Cattail|Pond","water","q1",1236,1446,1296,1482),("Dakota River","water","q1",1586,1240,1686,1326),
+ ("CALUMET|RAVINE","land","q2",284,418,361,454),("WAPITI INDIAN|RESERVATION","place","q2",148,533,280,570),
+ ("Donner|Falls","water","q2",322,650,388,688),("BACCHUS BRIDGE","land","q2",282,734,388,810),
+ ("BACCHUS|STATION","place","q2",276,822,368,858),("FORT|WALLACE","place","q2",248,905,334,944),
+ ("Brandywine|Drop","water","q2",1514,592,1613,628),("ROANOKE VALLEY","land","q2",1398,650,1512,772),
+ ("ANNESBURG","town","q2",1366,986,1613,1018),("O'Creagh's","water","q2",902,926,996,946),("Run","water","q2",930,960,968,980),
+ ("THREE SISTERS","land","q2",884,1078,1010,1096),("Moonstone|Pond","water","q2",700,1117,808,1158),
+ ("Kamassa River","water","q2",1330,1055,1362,1182),("Elysian|Pool","water","q2",1348,1226,1412,1264),
+ ("Heartland|Overflow","water","q2",680,1392,778,1430),("HEARTLAND|OIL FIELDS","land","q2",372,1424,470,1462),
+ ("EMERALD|RANCH","place","q4",725,279,810,314),("EMERALD|STATION","place","q4",848,273,936,306),
+ ("VAN HORN","town","q4",1690,228,1900,255),("TRADING POST","place","q4",1700,257,1900,281),
+ ("Kamassa River","water","q4",1243,402,1374,476),("CITADEL ROCK","land","q3",1785,238,1900,256),("TWIN STACK PASS","land","q4",112,320,242,418),
+ ("Little","water","q3",495,170,540,216),("Creek","water","q3",594,238,648,258),("River","water","q3",726,224,777,249),
+ ("WALLACE|STATION","place","q3",992,264,1082,297),("Cumberland|Falls","water","q3",1195,250,1300,284),
+ ("MOUNT SHANN","land","q3",597,499,696,516),("CALIBAN'S|SEAT","land","q3",1573,358,1658,394),
+ ("VALENTINE","town","q3",1430,155,1655,180),("Hawks","water","q3",648,572,668,632),
+ ("Eye","water","q3",664,635,695,665),("Creek","water","q3",698,655,748,692),
+ ("MONTO'S|REST","land","q3",948,650,1010,684),("DIABLO RIDGE","land","q3",1092,640,1185,658),
+ ("Dakota River","water","q3",1165,385,1196,510),("Dakota","water","q3",1378,668,1442,725),("River","water","q3",1468,605,1522,650),
+ ("Owanjila","water","q3",368,759,465,783),("OWANJILA","land","q3",505,733,530,804),("DAM","land","q3",515,827,546,860),
+ ("STRAWBERRY","town","q3",578,804,848,831),("RIGGS|STATION","place","q3",1134,872,1214,904),
+ ("BARD'S CROSSING","land","q3",1372,813,1502,894),("FLATNECK|STATION","place","q3",1646,740,1742,773),
+ ("Upper","water","q3",655,1000,681,1060),("Montana River","water","q3",674,1064,772,1188),
+ ("Upper Montana River","water","q3",1105,1045,1300,1086),("BLACKWATER","town","q3",1044,1270,1314,1298),
+ ("Aurora|Basin","water","q3",332,1347,398,1384),("Lower Montana River","water","q8",1068,5,1182,195),
+ ("Lower Montana River","water","q8",1328,300,1525,382),("MANZANITA|POST","place","q3",720,1443,842,1481),
+ ("ERIS FIELD","land","q6",538,201,630,220),("Dewberry Creek","water","q4",494,606,598,738),
+ ("Ringneck Creek","water","q6",565,228,662,342),("Mattock|Pond","water","q6",552,427,623,465),
+ ("Southfield|Flats","water","q6",444,474,530,513),("Kamassa","water","q6",966,258,992,340),("River","water","q6",883,353,934,384),
+ ("Kamassa","water","q6",728,475,763,556),("River","water","q6",762,572,806,616),
+ ("LAGRAS","place","q6",1076,277,1166,294),("LAKAY","place","q6",1141,344,1212,361),
+ ("SISIKA|PENITENTIARY","place","q6",1794,299,1958,334),("RHODES","town","q6",394,680,556,705),
+ ("CALIGA|HALL","place","q6",951,663,1023,699),("BOLGER|GLADE","land","q6",680,921,742,957),
+ ("BRAITHWAITE|MANOR","place","q6",452,966,575,1001),("SAINT DENIS","town","q6",1197,599,1476,627),
+ ("RATHSKELLER|FORK","place","q7",934,287,1078,322),("TWIN|ROCKS","place","q7",1640,223,1710,259),
+ ("TUMBLEWEED","town","q7",736,753,1011,781),("JORGE'S GAP","land","q7",1526,594,1613,690),
+ ("MERCER|STATION","place","q7",1456,754,1536,788),("BENEDICT PASS","land","q7",1066,831,1184,850),
+ ("FORT|MERCER","place","q7",1484,948,1568,991),("BENEDICT|POINT","place","q7",973,1023,1078,1059),
+ ("RIO DEL LOBO|ROCK","land","q7",1810,1062,1932,1108),("PLAINVIEW","place","q7",1208,1194,1324,1212),
+ ("Sea Of Coronado","water","q7",116,986,312,1218),("Lake|Don Julio","water","q8",553,926,648,970),
+ ("ARMADILLO","town","q8",424,547,660,577),("MACFARLANE'S|RANCH","place","q8",1123,417,1281,454),
+ ("THIEVES|LANDING","place","q8",1597,399,1692,436),("Stillwater|Creek","water","q8",1393,437,1466,496),
+ ("QUAKER'S|COVE","land","q8",1750,206,1815,241),("Manteca|Falls","water","q8",1556,719,1637,753),
+ ("FLAT IRON","lake","q3",1515,1345,2020,1382),("LAKE","lake","q3",1676,1452,1902,1498),
+ ("LANNAHECHEE","lake","q6",660,1000,1266,1324),("RIVER","lake","q6",1500,586,1677,820),
+ ("SAN LUIS RIVER","lake","q7",502,1268,1087,1470),("SAN LUIS RIVER","lake","q8",898,864,1492,1038),
+ ("BIG VALLEY","region","q3",372,429,814,451),("GRIZZLIES WEST","region","q1",773,1245,1404,1269),
+ ("GRIZZLIES","region","q2",575,830,967,853),("EAST","region","q2",706,930,873,950),
+ ("CHOLLA SPRINGS","region","q7",1094,461,1732,481),("RIO BRAVO","region","q7",1214,1099,1616,1121),
+]
+def L(*a): return a
+SPREAD = [
+ ("AMBARINO","state",[L("q1",1040,911),L("q1",1299,828),L("q1",1564,769),L("q1",1831,732),L("q2",217,593),L("q2",471,608),L("q2",718,667),L("q2",970,765)]),
+ ("NEW HANOVER","state",[L("q3",1717,470),L("q3",1875,397),L("q4",178,325),L("q4",418,247),L("q4",591,204),L("q4",757,163),L("q4",930,130),L("q4",1101,99),L("q4",1272,76),L("q4",1443,58)]),
+ ("WEST ELIZABETH","state",[L("q3",427,319),L("q3",532,393),L("q3",630,474),L("q3",723,558),L("q3",840,690),L("q3",919,787),L("q3",992,882),L("q3",1058,980),L("q3",1120,1095),L("q3",1187,1209),L("q3",1244,1335),L("q3",1295,1456),L("q8",2020,158)]),
+ ("LEMOYNE","state",[L("q6",332,140),L("q6",495,149),L("q6",651,182),L("q6",809,249),L("q6",946,347),L("q6",1085,437),L("q6",1231,510)]),
+ ("NEW AUSTIN","state",[L("q7",631,1052),L("q7",811,924),L("q7",1005,812),L("q7",1424,684),L("q7",1641,660),L("q7",1857,656),L("q8",642,724),L("q8",873,743),L("q8",1082,768)]),
+ ("ROANOKE RIDGE","region",[L("q2",1572,664),L("q2",1578,711),L("q2",1586,761),L("q2",1591,810),L("q2",1597,861),L("q2",1601,912),L("q2",1604,963),L("q2",1606,1049),L("q2",1607,1094),L("q2",1605,1139),L("q2",1604,1190),L("q2",1601,1240)]),
+ ("CUMBERLAND","region",[L("q1",1818,1182),L("q1",1866,1182),L("q1",1917,1182),L("q2",110,1057),L("q2",157,1057),L("q2",206,1057),L("q2",254,1057),L("q2",304,1057),L("q2",353,1057),L("q2",404,1057)]),
+ ("FOREST","region",[L("q2",81,1173),L("q2",129,1173),L("q2",179,1173),L("q2",227,1173),L("q2",275,1173),L("q2",322,1173)]),
+ ("TALL TREES","region",[L("q3",491,1198),L("q3",508,1244),L("q3",526,1289),L("q3",539,1333),L("q3",559,1418),L("q3",567,1466),L("q8",1255,88),L("q8",1259,137),L("q8",1262,184)]),
+ ("GREAT PLAINS","region",[L("q3",838,1248),L("q3",881,1270),L("q3",925,1295),L("q3",965,1321),L("q3",1006,1346),L("q3",1073,1399),L("q3",1107,1433),L("q3",1142,1467),L("q3",1174,1500),L("q3",1204,1533),L("q8",1915,146)]),
+ ("THE HEARTLANDS","region",[L("q3",1719,556),L("q3",1768,545),L("q3",1818,536),L("q4",45,524),L("q4",94,519),L("q4",143,516),L("q4",194,516),L("q4",241,516),L("q4",288,519),L("q4",336,526),L("q4",386,533),L("q4",435,541),L("q4",483,550)]),
+ ("SCARLETT MEADOWS","region",[L("q6",366,142),L("q6",385,186),L("q6",404,230),L("q6",424,275),L("q6",441,321),L("q6",461,366),L("q6",479,409),L("q6",496,452),L("q6",595,735),L("q6",610,783),L("q6",623,831),L("q6",637,878),L("q6",650,925),L("q6",661,977),L("q6",670,1026)]),
+ ("BLUEWATER","region",[L("q6",975,99),L("q6",1019,99),L("q6",1066,99),L("q6",1113,99),L("q6",1162,99),L("q6",1211,99),L("q6",1256,99),L("q6",1301,99),L("q6",1349,99)]),
+ ("MARSH","region",[L("q6",1069,147),L("q6",1117,147),L("q6",1165,147),L("q6",1211,147),L("q6",1258,147)]),
+ ("BAYOU NWA","region",[L("q6",892,430),L("q6",937,411),L("q6",983,396),L("q6",1031,387),L("q6",1081,383),L("q6",1195,387),L("q6",1248,395),L("q6",1296,408)]),
+ ("GAPTOOTH RIDGE","region",[L("q7",460,866),L("q7",501,838),L("q7",537,808),L("q7",577,780),L("q7",619,754),L("q7",660,728),L("q7",702,703),L("q7",746,679),L("q7",824,638),L("q7",867,619),L("q7",907,601),L("q7",953,581),L("q7",999,563)]),
+ ("HENNIGAN'S STEAD","region",[L("q8",713,317),L("q8",758,340),L("q8",801,366),L("q8",844,392),L("q8",881,420),L("q8",917,447),L("q8",956,479),L("q8",995,510),L("q8",1030,537),L("q8",1056,571),L("q8",1113,632),L("q8",1146,667),L("q8",1176,703),L("q8",1208,741),L("q8",1239,779)]),
+]

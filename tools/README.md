@@ -2,11 +2,17 @@
 
 These scripts aren't part of the app. They rebuild its generated files.
 
-## Map tiles
+## Vector map
 
-`tiles.swift` cuts `map.jpg` into the 256-pixel tiles in `tiles/`, at zoom levels -2 to 2. App coordinates are 2000 × 1883; at zoom z the map is 2000 × 2^z pixels wide. Rerun it after replacing `map.jpg`:
+`map/` turns `map.jpg` into `map-data.js`. See `map/README.md`.
 
-    swiftc -O tools/tiles.swift -o /tmp/tiles && rm -rf tiles && /tmp/tiles map.jpg tiles
+## Recipe check
+
+`node tools/data/compare-recipes.js` compares every recipe and trapper price in `data.js` with `data/guide-recipes.txt`, a transcript of the guide's lists.
+
+## Old map tiles
+
+`tiles.swift` cut `map.jpg` into the images in `tiles/`. The app no longer uses them.
 
 ## Habitats from the strategy guide
 
@@ -16,4 +22,4 @@ These scripts aren't part of the app. They rebuild its generated files.
 2. `frames.swift` finds the borders of the small habitat maps on pages 74–80.
 3. `register.swift` aligns each small map to a reduced copy of `map.jpg` by matching water outlines.
 4. `extract.swift` converts the red habitat marks to app coordinates; `run_all.sh` runs steps 3–4 for all 76 maps.
-5. `compare2.py` compares the result with `ANIMALS` in `data.js` (see `research/guide-comparison.md`).
+5. `compare2.py` compared the result with an older `ANIMALS` list that has since been removed from `data.js` (see `research/guide-comparison.md`).

@@ -1,0 +1,152 @@
+# Transcribed from the official Piggyback guide (transcribed 2026-12-21): Trapper Shop List, book pages 328-329 (PDF page 165),
+# and Pearson crafting upgrades, book page 144 (PDF page 73). name | price | recipe (same key syntax as data.js)
+[trapper]
+Legendary Moose Moccasins|22|L:Moose, Cow
+Moccasins|17|Buck
+Two Toned Moccasins|15|Buck
+Boar & Bull Fowler Boots|31|Ox, Boar
+Workman's Pride Boots|28|Cow, Goat
+Legendary Elk Moccasins|30|L:Elk, Goat
+Legendary Bear Roper|34|L:Bear, Bull
+Legendary Fox Moccasins|40|Elk, L:Fox
+Legendary Boar & Bison Fowlers|37|L:Boar, L:Tatanka Bison
+Legendary Alligator Fowlers|35|L:Alligator
+Skunk Trapper Boots|39|2 Skunk
+Bull Fowler Boots|29|Boar, Bull
+Javelina Moccasins|33|2 Peccary
+Batwing Chaps|12|Deer
+Elk Fringed Shotgun Chaps|21|Elk
+Moose Batwing Chaps|10|Moose
+Boar Fringed Shotgun Chaps|25|2 Boar
+Legendary Bison Batwing Chaps|32|L:Tatanka Bison
+Sheep Batwing Chaps|35|2 Sheep
+Bear Batwing Chaps|27|Bear
+Legendary Wolf Batwing Chaps|34|L:Wolf, Goat
+Bull Fringed Shotgun Chaps|18|Bull
+Ox Fringed Shotgun Chaps|15|Ox
+Legendary Ram Batwing Chaps|33|L:Ram
+Bear Fringed Shotgun Chaps|38|Black Bear
+Legendary Elk Half Chaps|16|L:Elk, Sheep
+Moose Half Chaps|10|Moose
+Pronghorn Half Chaps|7|Pronghorn
+Javelina Half Chaps|18|Peccary, Snake
+Muskrat Half Chaps|5|2 Muskrat
+Deer Pelt Half Chaps|9|Deer
+Legendary Coyote Half Chaps|20|L:Coyote, 2 Fox
+Legendary Panther Cloak|45|L:Panther
+Trapper's Cloak|32|Sheep
+Ram Shotgun Coat|45|2 Ram
+Legendary Bear Coat|28|L:Bear, Bison
+Wolf Coat|25|Ram, Wolf
+Legendary White Bison Coat|29|L:White Bison
+Cougar Cutaway Coat|39|2 Cougar, Black Bear
+Legendary Pronghorn Coat|35|L:Pronghorn, Moose
+Legendary Moose Hunting Jacket|24|L:Moose, Wolf
+Beaver Hunting Jacket|21|Cow, 2 Beaver
+Coyote Scout Jacket|20|Ox, Coyote
+Buck Riding Gloves|5|Buck
+Pigskin Rifleman Gloves|8|Pig
+Badger Rifleman Gloves|10|Badger
+Elk Riding Gloves|12|Elk
+Boar Riding Gloves|15|Boar, 2 Rabbit
+Legendary Elk Range Gloves|13|L:Elk
+Legendary Buck & Fox Range Gloves|28|L:Buck, L:Fox
+Legendary Beaver Cavalry Gloves|18|L:Beaver
+Legendary Panther Range Gloves|30|L:Panther, Gila Monster
+Legendary Cougar Riding Gloves|20|L:Cougar, Boar
+Iguana Range Gloves|27|Peccary, 2 Iguana
+Legendary Pronghorn Range Gloves|17|L:Pronghorn, Muskrat
+Moose Range Gloves|22|Moose
+Legendary Ram Rifleman Gloves|12|L:Ram, Boar
+Snake Skin Cavalry Gloves|26|Boar, Snake
+Winter Cavalry Gloves|25|Rabbit, 2 Muskrat
+Stalker Accessory|13|2 F:Loon, F:Condor, 3 F:Raven
+Scavenger Accessory|11|F:Vulture, F:Seagull
+Native Accessory|10|F:Pheasant, 4 F:Sparrow, 3 F:Robin
+Pilgrim Accessory|11|F:Turkey, 2 F:Cedar Waxwing, 3 F:Blue Jay
+Huntsman Accessory|10|Boar, F:Hawk, 2 F:Quail
+Pioneer Accessory|11|3 F:Turkey, 3 F:Duck, 3 F:Chicken
+Rococo Accessory|15|2 F:Crow, 2 F:Cardinal
+Glorious Accessory|10|F:Oriole, 4 F:Woodpecker
+Pursuer Accessory|13|2 F:Eagle, 2 F:Pigeon
+Majestic Accessory|15|4 F:Rooster, 2 F:Woodpecker, 2 F:Songbird
+Homestead Accessory|10|F:Chicken, 2 F:Goose
+Judicious Accessory|10|F:Pheasant, F:Owl
+Plantation Slouch Hat|15|Bison
+Raccoon Mountain Hat|21|Raccoon, Beaver, 2 F:Hawk
+Coyote Gambler's Hat|16|2 Coyote
+Grenadier Hat|24|Muskrat, Beaver
+Legendary Bear Head Hat|40|L:Bear
+Legendary White Bison Hat|45|L:White Bison
+Elk Flop Hat|12|Elk
+Goat Flop Hat|12|Pronghorn, Goat
+Ram Sombrero|10|Ram
+Beaver Drifter Hat|20|2 Beaver
+Legendary Alligator Gambler's Hat|22|L:Alligator, 2 Snake
+Legendary Coyote Mountain Hat|23|L:Coyote, 2 F:Eagle
+Legendary Ram Hat|17|L:Ram
+Muskrat Cavalry Hat|15|4 Rabbit, Muskrat
+Badger Mountain Hat|26|Badger
+Beaver Mountain Hat|28|Beaver
+Fox Mountain Hat|30|Fox
+Skunk Mountain Hat|23|Skunk
+Bear Grenadier Hat|24|Black Bear
+Squirrel Flat Cap|16|6 Squirrel
+Rat Flat Cap|12|10 Rat
+Snake Bulldogger Hat|23|Sheep, Snake
+Iguana Big Valley Hat|14|Cow, Iguana
+Gila Monster Gambler's Hat|16|Elk, Gila Monster
+Pronghorn Flop Hat|12|Pronghorn, 4 Opossum
+Deer Cavalry Hat|20|Deer, 10 F:Raven
+Bison Gambler's Hat|18|Bison, 4 F:Robin, 4 F:Oriole
+Rat Infantry Hardee Hat|17|Goat, 6 Rat
+Legendary Cougar Flop Hat|19|L:Cougar, 2 F:Turkey
+Legendary Beaver Flop Hat|22|L:Beaver, L:Boar, F:Cardinal
+Outdoorsmen Vest|22|Pronghorn
+Principal Vest|18|Cow, Deer
+Sheepskin Vest|20|2 Sheep
+Rugged Wrangler Vest|23|Pig
+Wilderness Vest|28|Wolf, Panther
+Country Vest|25|Buck, Beaver
+Legendary Buck Vest|26|L:Buck, Ram
+Legendary Bison Vest|30|L:Tatanka Bison
+Legendary Alligator Vest|35|L:Alligator
+No-Man's Vest|27|Panther, Goat
+Hinterland Vest|21|Ram
+Rustic Vest|23|Cougar
+Huntsman Vest|25|Sheep, Deer
+Legendary Cougar/Wolf Vest|42|L:Cougar, L:Wolf
+Billy Vest|32|2 Armadillo, Goat
+Rattlesnake Vaquero Saddle|120|10 Snake
+Cougar McClelland Saddle|110|Cougar
+Boar Mother Hubbard Saddle|90|Boar
+Alligator Ranch Cutter Saddle|107|Alligator
+Bear Dakota Saddle|98|Bear
+Beaver Roping Saddle|96|Beaver
+Panther Trail Saddle|102|Panther
+[pearson]
+Tonics Satchel||Deer, Buck, Elk
+Ingredients Satchel||Deer, Badger, Squirrel
+Kit Satchel||Deer, Elk, Panther
+Provisions Satchel||Deer, Bison, Raccoon
+Materials Satchel||Deer, Boar, Iguana
+Valuables Satchel||Deer, Beaver, Rabbit
+Legend of the East Satchel||Deer, Cougar, Wolf
+Buck Skull||C:Buck
+Fur Horse Blankets||2 Coyote, Bison
+Alligator Skull||Alligator
+Big Horn Ram Skull||C:Ram
+Cougar Pelt Covered Chest||2 Cougar
+Boar Skin Table Cover||Boar
+Ox Hide Rug||2 Ox
+Boar Skin Rug||4 Boar
+Pronghorn Leather Table Tops||2 Pronghorn
+Pronghorn Skull||C:Pronghorn
+Moose Antlers||A:Moose
+Wolf Skull||C:Wolf
+Snake Skin Banjo Head||2 Snake
+Campfire Seat Cover||Beaver, Muskrat, Fox
+Campfire Log Seat Cover||2 Wolf
+Scout Fire Ground Cover||2 Goat
+Elk Antlers||A:Elk
+Hanging Bones||A:Buck
