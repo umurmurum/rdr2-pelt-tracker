@@ -1,36 +1,45 @@
 # Handoff notes for Claude
 
-Read this first when you continue this project in a new session (for example on a Mac).
+Read this first when you continue this project in a new session.
 
 ## What this is
-This is a local web app for tracking RDR2 story-mode Trapper items and Pearson camp upgrades. Open `index.html` in a browser. There's no build step and no server. It needs internet for Leaflet (cdnjs) and Inter (Google Fonts).
+A local web app for tracking RDR2 story-mode Trapper items and Pearson camp upgrades. Open `index.html` in a browser. There's no build step and no server. It needs internet for Leaflet (cdnjs) and Inter (Google Fonts). The Claude browser pane can't run it from a file: serve the folder with `python3 -m http.server 8765 --bind 127.0.0.1 --directory <project>` and open http://127.0.0.1:8765/.
 
-- `data.js`: all the data:
-  - `ITEMS`: recipes;
-  - `SPOTS`: map pixel coordinates on map.jpg (2000x1883, origin top-left);
-  - `ANIMALS`: habitats;
-  - `LEGENDARY`: hunt start points;
+- `data.js`: hand-kept data.
+  - `ITEMS`: recipes.
+  - `SPOTS`: named map places, in pixel coordinates on a 2000×1883 grid with the origin at the top-left.
+  - `ANIMALS`: older IGN habitats by spot name. The UI no longer uses them; see `research/guide-comparison.md`.
+  - `LEGENDARY`: hunt start points.
   - `NAMES`: display names.
 
   Recipe key syntax: `"2 Boar"` means 2 perfect pelts. `"L:Bear"` is a legendary pelt, `"F:Hawk"` a feather, `"C:Ram"` a carcass and `"A:Moose"` an antler.
-- `app.js`: state, ranking, Leaflet map (CRS.Simple), Hunt and Items views.
-- `styles.css`: shadcn-style tokens in a palette sampled from the map (parchment, ink, water grey, menu red). Follows the system's light or dark mode.
-- `PRODUCT.md`: product facts, users, and decisions.
+- `habitats.js`: generated. Habitat points and a type (Mammal/Bird/Reptile/Amphibian/Crustacean) for 74 animals, read from the official Piggyback strategy guide's habitat maps (`guide_RDR2.pdf`, git-ignored and copyrighted). See `tools/README.md`.
+- `tiles/`: generated from `map.jpg` (10000×9417) by `tools/tiles.swift`, as 256 px tiles at zoom -2..2. The app loads tiles; it no longer loads `map.jpg` itself.
+- `app.js`: state, Leaflet map (CRS.Simple, `ll([x,y]) = [-y, x]`), the Animals and Tracker tabs.
+- `styles.css`: shadcn-style tokens in a palette sampled from the map. Follows the system's light or dark mode.
+- `research/`: data checks (`triage.md` from web sources, `guide-comparison.md` from the guide).
+
+## UI (as of 2026-12-20)
+- **Animals tab:** Regular/Legendary switch, search, type filter icons, then an alphabetical list. A regular animal shows its guide habitat on the map: hover to preview, click to pin. A legendary animal flies to its start pin.
+- **Tracker tab:** Trapper/Pearson switch, search, Hide crafted. Each set has a bow button (in a bordered square) left of its title that marks the whole set as hunting, a checkbox per item for crafted, and a Mark Set Complete button under the set. Item states: 0 none, 1 hunting, 2 crafted (localStorage key `rdr2-pelt-tracker`).
+- **Best Areas to Hunt** (top of the Tracker, once anything is hunted): every hunted set and item adds up. Each hunted animal's guide habitat becomes a blurred presence field, scaled to that animal's own densest place, used only for scoring. Named `SPOTS` are ranked by the sum of those scores; bold names in the list are the animals that are densest there. On the map, each scoring spot is a fixed-size circle colored on a thermal palette (blue, cyan, yellow, orange, red = more of your animals). An SVG "goo" filter (blur plus alpha threshold, blur scaled with zoom) melts nearby circles together like wax. The top 6 get numbered markers. Hunted legendary animals show as pins.
+- **Hunt All Sets / Clear Hunting** buttons (mainly for testing): hunt every uncrafted item in the current source, or clear every hunting mark.
+- The map area's background is `--map-bg` (#e0ccad), the cream at the map image's edges, and the image's edges fade into it (an SVG overlay in the `fade` pane), so the map seems to go on forever. This is the same in light and dark mode.
+- Leaflet's tile CSS uses `mix-blend-mode: plus-lighter`, which draws light seams when tiles overlap. `styles.css` overrides it.
 
 ## Decisions the user made (keep these)
-- **Design:** shadcn/ui-style. Minimal, clinical and clean, with the RDR2 sepia palette taken from the map.
-- **Map:** the user's own map image, not a schematic.
-- **Saving:** automatic `localStorage` on every click (key `rdr2-pelt-tracker`). No Save button and no import/export (an optional copy/paste progress button was offered but not requested). Losing progress is acceptable.
-- **Item states:** none, flagged "to be hunted", or crafted. The Hunt tab ranks regions by how many still-needed parts each one supplies, for flagged items or for everything left.
+- **Design:** shadcn/ui-style, minimal and clean, in the RDR2 sepia palette. Headers, tabs and buttons use Title Case.
+- **Map:** the user's own map image, served as tiles for speed (like IGN's map), with faded edges.
+- **Saving:** automatic `localStorage`, no Save button, no import/export. Losing progress is acceptable.
+- **Naming:** "Hunting" (bow icon), never "flag". Tabs are "Animals" and "Tracker".
+- **Best areas** live in the Tracker and follow the hunting marks, not in the Animals tab. Needed-part counts are still deferred to a future Planner module.
 - **Scope:** legendary animals are in scope. Guarma is out (story-only).
-- **Data sources:** IGN guides (WebFetch is blocked on ign.com, so use a browser tool). Don't invent recipe or habitat data. Mark gaps as unverified.
-- **Working style:** the user prefers correcting a working build over long planning.
+- **Data:** never invent recipe or habitat data. The official guide is the top source.
+- **Working style:** the user prefers correcting a working build over long planning. They are also using this project to learn Claude Code agents.
 
 ## Known gaps / next candidates
-- The map spot coordinates were placed by eye. Alt+click on the map copies coordinates for fixing them.
-- **No IGN habitat data:** skunk, rat, opossum, grizzly bear, and all birds. These show "location unverified".
-- **Single-area habitats:** IGN gives only one area for fox, moose, sheep, pronghorn, buck and others.
-- **Possible IGN typo:** "Bear Batwing Chaps" requires a deer pelt according to IGN.
-- **Coats and gloves:** IGN has no standalone Trapper coat or glove tables. They only appear in the outfit sets.
-- **The user's spreadsheet disagrees with IGN:** for example, the sheet has 7 deer hides for Pearson. This hasn't been reconciled yet.
-- **Full history:** the previous Windows session's transcript was exported as a zip. The user may bring it along.
+- A Planner module with needed-part counts, building on Best Areas.
+- `SPOTS` were placed by eye, and the guide shows some are a little off. Alt+click on the map copies coordinates for fixing them.
+- Legendary start points still come from IGN. The guide's legendary page (PDF page 81) hasn't been checked yet.
+- Recipes haven't been checked against the guide's Trapper and Pearson lists (PDF pages 72, 156 and 164).
+- Bear Batwing Chaps: IGN says it needs a deer pelt, which may be a typo.
