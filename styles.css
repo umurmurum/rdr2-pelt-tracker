@@ -18,23 +18,22 @@
   --radius: 8px;
   --shadow: 0 1px 2px #1f1a1414, 0 4px 12px #1f1a1410;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --background: #17130f;
-    --card: #1f1a14;
-    --foreground: #ece2cc;
-    --muted: #2a231b;
-    --muted-foreground: #a8987c;
-    --border: #3a3127;
-    --input: #4a3f31;
-    --primary: #ece2cc;
-    --primary-foreground: #1f1a14;
-    --accent: #d0574d;
-    --accent-soft: #d0574d1f;
-    --ring: #d0574d;
-    --shadow: 0 1px 2px #0006, 0 4px 12px #0005;
-  }
+/* Light by default, whatever the system theme; the moon/sun button switches to dark, and the choice is saved. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #17130f;
+  --card: #1f1a14;
+  --foreground: #ece2cc;
+  --muted: #2a231b;
+  --muted-foreground: #a8987c;
+  --border: #3a3127;
+  --input: #4a3f31;
+  --primary: #ece2cc;
+  --primary-foreground: #1f1a14;
+  --accent: #d0574d;
+  --accent-soft: #d0574d1f;
+  --ring: #d0574d;
+  --shadow: 0 1px 2px #0006, 0 4px 12px #0005;
 }
 
 * { box-sizing: border-box; min-width: 0; }
@@ -54,6 +53,9 @@ button { cursor: pointer; }
 .app { display: grid; grid-template-columns: 420px minmax(0, 1fr); height: 100vh; }
 .panel { display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--card); overflow: hidden; }
 .head { padding: 20px 20px 12px; }
+.theme-toggle { position: absolute; right: 12px; bottom: 12px; z-index: 500; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; background: var(--card); color: var(--muted-foreground); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); }
+.theme-toggle svg { width: 14px; height: 14px; }
+.theme-toggle:hover { color: var(--foreground); }
 h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
 .sub { margin: 2px 0 0; color: var(--muted-foreground); }
 
@@ -104,7 +106,7 @@ h2 small { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
 .region.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .region .rank { font-weight: 600; color: var(--muted-foreground); }
 .region.on .rank { color: var(--accent); }
-.region .name { font-weight: 500; }
+.region .name { font-weight: 700; font-size: 1.2em; line-height: 1.2; letter-spacing: -0.01em; }
 .region .what { color: var(--muted-foreground); font-size: 12px; }
 .region .what b { color: var(--foreground); font-weight: 600; }
 .region .score { font-weight: 600; font-size: 1.2em; color: var(--foreground); line-height: 1.2; }
@@ -136,7 +138,7 @@ h2 small { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
 .ghead .count { color: var(--muted-foreground); font-weight: 400; margin-left: 6px; font-size: 13px; }
 .set-done { display: block; width: 100%; margin-top: 6px; font-size: 12px; min-height: 28px; padding: 2px 8px; color: var(--muted-foreground); background: transparent; border-style: dashed; }
 .set-done:hover { color: var(--foreground); }
-.item { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; gap: 6px; align-items: center; padding: 6px 8px 6px 4px; }
+.item { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; gap: 8px; align-items: center; padding: 8px 8px; }
 .item.done .iname { color: var(--muted-foreground); text-decoration: line-through; text-decoration-color: var(--input); }
 .item.want { background: var(--accent-soft); }
 .iname { font-weight: 500; }
@@ -150,6 +152,12 @@ h2 small { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
 .bow:hover { border-color: var(--foreground); color: var(--foreground); background: var(--background); }
 .bow[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .ghead .bow { margin-right: 6px; }
+/* Item bows sit on the item's own background; only the set's bow keeps the darker fill. */
+.item .bow, .item .bow:hover { background: transparent; }
+.item .bow[aria-pressed="true"] { background: var(--accent); }
+/* When the whole set is hunted from its own bow, the items keep their quiet look: the set's bow and the
+   rows' soft red tint already say it. Items hunted one by one still turn solid red. */
+.list.set-hunting .item .bow[aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 25%, var(--muted-foreground)); background: oklch(from var(--accent) l calc(c * 0.25) h); border-color: transparent; color: #fff; }
 .check { width: 18px; height: 18px; border: 1px solid var(--input); border-radius: 4px; display: grid; place-items: center; background: var(--background); }
 .check svg { width: 12px; height: 12px; opacity: 0; }
 .done-btn[aria-pressed="true"] .check { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
@@ -170,7 +178,7 @@ h2 small { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
 .leaflet-bar { border: 1px solid var(--border) !important; box-shadow: var(--shadow) !important; }
 .leg-pin { width: 14px; height: 14px; background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--accent), var(--shadow); transform: rotate(45deg); border-radius: 2px; transition: transform .15s; }
 .leg-pin.on { transform: rotate(45deg) scale(1.45); background: var(--foreground); box-shadow: 0 0 0 1px var(--foreground), var(--shadow); }
-.legend { position: absolute; left: 12px; bottom: 12px; z-index: 500; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 8px 12px; font-size: 12px; color: var(--muted-foreground); display: flex; gap: 14px; flex-wrap: wrap; max-width: calc(100% - 24px); }
+.legend { position: absolute; left: 12px; bottom: 12px; z-index: 500; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 8px 12px; font-size: 12px; color: var(--muted-foreground); display: flex; gap: 14px; flex-wrap: wrap; max-width: calc(100% - 62px); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); opacity: .7; }
 .dot.hab { border-radius: 4px; background: rgba(200,55,42,.42); box-shadow: inset 0 0 0 1.5px rgba(179,38,30,.55); opacity: 1; }

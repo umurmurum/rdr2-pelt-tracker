@@ -6,6 +6,8 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
   const svg = (inner, fill) => `<svg viewBox="0 0 24 24" fill="${fill ? "currentColor" : "none"}" stroke="${fill ? "none" : "currentColor"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   const ICON = {
+    moon: svg('<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/>'),
+    sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
     bow: svg('<path d="M4 20C4 11 11 4 20 4"/><path d="M4 20L20 4" stroke-width="1.2"/><path d="M18 18L4.5 4.5"/><path d="M4.5 4.5v4.5M4.5 4.5H9"/><path d="M18 18v-3.5M18 18h-3.5"/>'),
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     Mammal: svg('<ellipse cx="6" cy="10" rx="1.8" ry="2.3"/><ellipse cx="10" cy="6" rx="1.8" ry="2.4"/><ellipse cx="14.5" cy="6" rx="1.8" ry="2.4"/><ellipse cx="18.3" cy="10" rx="1.8" ry="2.3"/><path d="M12.2 11.5c-3 0-5.6 3.3-5.6 5.9 0 2 1.6 2.7 3 2.3 1-.3 1.7-.7 2.6-.7s1.6.4 2.6.7c1.4.4 3-.3 3-2.3 0-2.6-2.6-5.9-5.6-5.9z"/>', true),
@@ -37,7 +39,7 @@
     .sort((a, b) => a.name.localeCompare(b.name));
 
   // ---------- state (auto-saved) ----------
-  const UI = { tab: "animals", mode: "regular", type: null, pick: null, src: "trapper", hide: false };
+  const UI = { tab: "animals", mode: "regular", type: null, pick: null, src: "trapper", hide: false, theme: "light" };
   let st = { s: {}, ui: { ...UI } };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY));
@@ -45,6 +47,17 @@
   } catch (e) {}
   if (!["animals", "tracker"].includes(st.ui.tab)) st.ui.tab = "animals";
   if (!["trapper", "pearson"].includes(st.ui.src)) st.ui.src = "trapper";
+  if (!["light", "dark"].includes(st.ui.theme)) st.ui.theme = "light";
+  // The button shows where it takes you: a moon in light mode, a sun in dark mode.
+  function applyTheme() {
+    const dark = st.ui.theme === "dark";
+    if (dark) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
+    const b = document.getElementById("theme");
+    b.innerHTML = dark ? ICON.sun : ICON.moon;
+    b.title = dark ? "Light Mode" : "Dark Mode";
+    b.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+  }
+  applyTheme();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   const status = (id) => st.s[id] || 0; // 0 none, 1 hunting, 2 crafted
   const setStatus = (id, v) => { if (v) st.s[id] = v; else delete st.s[id]; planCache = null; };
@@ -202,7 +215,7 @@
   function drawMap(fit) {
     planLayer.clearLayers();
     hideTip(); if (st.ui.tab !== "tracker") shownPlan = null;
-    // Hunting areas stay on the map in both tabs: full strength in the Tracker, faint under the Animals tab's habitats.
+    // Hunting areas stay on the map in both tabs: full strength in the Journal, faint under the Wildlife tab's habitats.
     updateAreas(plan());
     map.getPane("areas").style.opacity = st.ui.tab === "tracker" ? 1 : 0.38;
     if (st.ui.tab === "tracker") { drawPlan(fit); return legend(); }
@@ -226,7 +239,7 @@
   function legend() {
     if (st.ui.tab === "tracker") {
       const P = plan();
-      $("#legend").innerHTML = !P.items.length ? `<span>Hunt a set in the Tracker to see where to go</span><span class="hint">Alt+click copies coordinates</span>`
+      $("#legend").innerHTML = !P.items.length ? `<span>Hunt a set in the Journal to see where to go</span><span class="hint">Alt+click copies coordinates</span>`
         : `${P.animals.length ? `<span class="heat-scale">Fewer<i class="ramp"></i>More</span><span><i class="area-pin mini">1</i>Best Areas</span>` : ""}${P.legs.length ? `<span><i class="leg-pin"></i>Legendary Start Point</span>` : ""}`;
       return;
     }
@@ -451,7 +464,7 @@
         </button>`).join("")}</div>` : ""}
       <p class="plan-note">Ranked by how many of your animals live in each area and how dense they are there. <b>Bold</b> animals are densest.</p>
       ${P.legs.length ? `<p class="plan-note"><b>Legendary:</b> ${esc(P.legs.join(", "))}, shown as pins on the map</p>` : ""}
-      ${P.unplaced.length ? `<p class="plan-note"><b>Outside named areas:</b> ${esc(P.unplaced.map(showName).join(", "))}. Look these up in the Animals tab.</p>` : ""}`;
+      ${P.unplaced.length ? `<p class="plan-note"><b>Outside named areas:</b> ${esc(P.unplaced.map(showName).join(", "))}. Look these up in the Wildlife tab.</p>` : ""}`;
   }
   function drawPlan(fit) {
     habLayer.clearLayers(); pinLayer.clearLayers();
@@ -555,7 +568,7 @@
           ${open.length ? `<button class="icon bow" data-huntset="${esc(name)}" aria-pressed="${hunting}" aria-label="Hunt for the whole ${esc(name)} set" title="${hunting ? "Stop hunting this set" : "Hunt this set"}">${ICON.bow}</button>` : `<span class="icon"></span>`}
           <h3>${esc(name)}</h3><span class="count">${done}/${g.all.length}</span>
         </div>
-        <div class="list">${g.shown.map((it) => {
+        <div class="list${hunting ? " set-hunting" : ""}">${g.shown.map((it) => {
           const s = status(it.id);
           return `<div class="item${s === 2 ? " done" : s === 1 ? " want" : ""}">
             ${s === 2 ? `<span class="icon"></span>` : `<button class="icon bow" data-hunt="${it.id}" aria-pressed="${s === 1}" aria-label="Hunt for ${esc(it.name)}" title="${s === 1 ? "Stop hunting" : "Hunt for this"}">${ICON.bow}</button>`}
@@ -582,7 +595,7 @@
     $("#hide-done").checked = st.ui.hide;
     const done = ITEMS.filter((i) => status(i.id) === 2).length;
     const hunting = ITEMS.filter((i) => status(i.id) === 1).length;
-    $("#progress").textContent = `${done} of ${ITEMS.length} crafted${hunting ? ` · hunting ${hunting}` : ""}`;
+    $("#progress").textContent = `${done} of ${ITEMS.length} Crafted${hunting ? ` · Hunting ${hunting}` : ""}`;
   }
   function render() { syncShell(); renderTypes(); renderAnimals(); renderPlan(); renderItems(); drawMap(false); }
   // After the hunting or crafted marks change: refresh the list, the best areas and the map.
@@ -591,6 +604,7 @@
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     const d = b.dataset;
+    if (d.toggleTheme) { st.ui.theme = st.ui.theme === "dark" ? "light" : "dark"; save(); return applyTheme(); }
     if (d.tab) return setTab(d.tab);
     if (d.mode) { if (st.ui.mode !== d.mode) { st.ui.mode = d.mode; st.ui.pick = null; st.ui.type = null; } save(); syncShell(); renderTypes(); renderAnimals(); return drawMap(false); }
     if (d.type) { st.ui.type = st.ui.type === d.type ? null : d.type; save(); renderTypes(); renderAnimals(); return drawPins(); }
