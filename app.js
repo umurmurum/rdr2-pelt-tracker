@@ -39,14 +39,19 @@
     .sort((a, b) => a.name.localeCompare(b.name));
 
   // ---------- state (auto-saved) ----------
-  const UI = { tab: "animals", mode: "regular", type: null, pick: null, src: "trapper", hide: false, theme: "light" };
+  const UI = { tab: "animals", mode: "regular", type: null, pick: null, srcs: [], areas: [], hide: false, theme: "light" };
   let st = { s: {}, ui: { ...UI } };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY));
     if (raw && raw.s) st = { s: raw.s, ui: { ...UI, ...raw.ui } };
   } catch (e) {}
   if (!["animals", "tracker"].includes(st.ui.tab)) st.ui.tab = "animals";
-  if (!["trapper", "pearson"].includes(st.ui.src)) st.ui.src = "trapper";
+  // Trapper and Pearson are independent toggles; none on means show both.
+  delete st.ui.src;
+  st.ui.srcs = Array.isArray(st.ui.srcs) ? st.ui.srcs.filter((s) => s === "trapper" || s === "pearson") : [];
+  const srcOn = (s) => !st.ui.srcs.length || st.ui.srcs.includes(s);
+  // Best areas picked in the Journal (shift-click adds more); remembered, and used by the Wildlife tab.
+  st.ui.areas = Array.isArray(st.ui.areas) ? st.ui.areas.filter((s) => window.SPOTS[s]) : [];
   if (!["light", "dark"].includes(st.ui.theme)) st.ui.theme = "light";
   // The button shows where it takes you: a moon in light mode, a sun in dark mode.
   function applyTheme() {
@@ -376,7 +381,6 @@
     const placed = new Set(ranked.flatMap((r) => r.animals));
     return { items, animals, legs: [...legs].sort(), ranked, unplaced: animals.filter((a) => !placed.has(a)) };
   }
-  let area = null;
   // Heat palette, fewest to most of your animals: a softer, less saturated yellow at the very bottom, then
   // yellow, orange, red, and a deep, fully saturated dark red at the top.
   const THERMAL = [[0, [240, 218, 128]], [0.25, [242, 196, 58]], [0.5, [240, 134, 32]], [0.75, [208, 40, 24]], [1, [122, 6, 10]]];
@@ -455,16 +459,16 @@
       el.innerHTML = `<div class="plan-hint">${ICON.bow}<span>Click the bow next to a set or item to hunt it. The best areas to go then show up here and on the map.</span></div>`;
       return;
     }
-    if (area && !P.ranked.some((r) => r.spot === area)) area = null;
     const top = P.ranked.slice(0, 6);
+    st.ui.areas = st.ui.areas.filter((s) => top.some((r) => r.spot === s));
     el.innerHTML = `<h2>Best Areas to Hunt <small>${P.animals.length} animal${P.animals.length === 1 ? "" : "s"} from ${P.items.length} item${P.items.length === 1 ? "" : "s"}</small></h2>
       ${top.length ? `<div class="list">${top.map((r, i) => `
-        <button class="region${area === r.spot ? " on" : ""}" data-area="${esc(r.spot)}">
+        <button class="region${st.ui.areas.includes(r.spot) ? " on" : ""}" data-area="${esc(r.spot)}" aria-pressed="${st.ui.areas.includes(r.spot)}">
           <span class="rank">${i + 1}</span>
           <span><span class="name">${esc(r.spot)}</span><br><span class="what">${r.animals.map((a) => r.dense.has(a) ? `<b title="Dense here">${esc(showName(a))}</b>` : esc(showName(a))).join(", ")}</span></span>
           <span class="score" title="Hunted animals found here">${r.animals.length}/${P.animals.length}</span>
         </button>`).join("")}</div>` : ""}
-      <p class="plan-note">Ranked by how many of your animals live in each area and how dense they are there. <b>Bold</b> animals are densest.</p>
+      <p class="plan-note">Ranked by how many of your animals live in each area and how dense they are there. <b>Bold</b> animals are densest. Shift-click to pick several areas.</p>
       ${P.legs.length ? `<p class="plan-note"><b>Legendary:</b> ${esc(P.legs.join(", "))}, shown as pins on the map</p>` : ""}
       ${P.unplaced.length ? `<p class="plan-note"><b>Outside named areas:</b> ${esc(P.unplaced.map(showName).join(", "))}. Look these up in the Wildlife tab.</p>` : ""}`;
   }
@@ -473,13 +477,16 @@
     const P = plan(), top = P.ranked.slice(0, 6);
     shownPlan = P;
     top.forEach((r, i) => {
-      const on = area === r.spot;
+      const on = st.ui.areas.includes(r.spot);
       named(L.marker(ll(window.SPOTS[r.spot]), { icon: L.divIcon({ className: "", html: `<div class="area-pin${on ? " on" : ""}">${i + 1}</div>`, iconSize: [22, 22] }), zIndexOffset: on ? 900 : 500 - i }), `Best area ${i + 1}: ${r.spot}`)
-        .on("click", () => pickArea(r.spot)).addTo(planLayer);
+        .on("click", (e) => pickArea(r.spot, e.originalEvent.shiftKey)).addTo(planLayer);
     });
     for (const k of P.legs) if (window.LEGENDARY[k]) legPin(k, false).addTo(pinLayer);
     if (!fit) return;
-    if (area) map.flyTo(ll(window.SPOTS[area]), Math.max(map.getZoom(), 0.75), { duration: 0.6 });
+    const sel = st.ui.areas.map((s) => window.SPOTS[s]);
+    if (sel.length === 1) map.flyTo(ll(sel[0]), Math.max(map.getZoom(), 0.75), { duration: 0.6 });
+    // Several areas: fit all their circles on screen, centered between them.
+    else if (sel.length > 1) map.flyToBounds(L.latLngBounds(sel.flatMap(([x, y]) => [ll([x - AREA_RADIUS, y - AREA_RADIUS]), ll([x + AREA_RADIUS, y + AREA_RADIUS])])), { padding: [40, 40], maxZoom: 1.5, duration: 0.6 });
     else if (P.animals.length || P.legs.length) map.flyToBounds(L.latLngBounds(IMG).pad(-0.12), { duration: 0.6 });
   }
   // One shared tooltip for the areas: the area nearest the cursor wins, so overlapping areas never stack tooltips.
@@ -511,10 +518,13 @@
     map.openTooltip(areaTip);
   });
   map.on("mouseout", hideTip);
-  map.on("click", (e) => { if (!e.originalEvent.altKey) { const r = spotAt(e.latlng); if (r) pickArea(r.spot); } });
-  function pickArea(spot) {
-    area = area === spot ? null : spot;
-    renderPlan(); drawMap(true);
+  map.on("click", (e) => { if (!e.originalEvent.altKey) { const r = spotAt(e.latlng); if (r) pickArea(r.spot, e.originalEvent.shiftKey); } });
+  // A plain click picks just that area (or clears it if it was the only one); shift-click adds or removes it.
+  function pickArea(spot, multi) {
+    const a = st.ui.areas;
+    if (multi) st.ui.areas = a.includes(spot) ? a.filter((s) => s !== spot) : [...a, spot];
+    else st.ui.areas = a.length === 1 && a[0] === spot ? [] : [spot];
+    save(); renderPlan(); renderAnimals(); drawMap(true);
   }
 
   // ---------- animals view ----------
@@ -534,11 +544,19 @@
     const el = $("#animals");
     if (!rows.length) { el.innerHTML = `<div class="empty"><p>No animals match.</p></div>`; return; }
     const leg = st.ui.mode === "legendary";
-    el.innerHTML = `<div class="list">${rows.map((a) => `
+    const row = (a) => `
       <button class="animal${st.ui.pick === a.key ? " on" : ""}" data-pick="${esc(a.key)}" aria-pressed="${st.ui.pick === a.key}">
         <span class="aicon">${ICON[a.type]}</span>
         <span><span class="aname">${esc(leg ? a.key : a.name)}</span>${leg ? `<br><span class="anote">${esc(a.note)}</span>` : ""}</span>
-      </button>`).join("")}</div>`;
+      </button>`;
+    // Areas picked in the Journal's Best Areas: list the hunted animals found there first.
+    const sel = !leg && st.ui.areas.length ? plan().ranked.filter((r) => st.ui.areas.includes(r.spot)) : [];
+    const here = new Set(sel.flatMap((r) => r.animals));
+    const near = rows.filter((a) => here.has(a.key));
+    el.innerHTML = near.length
+      ? `<h2>In Selected Areas <small>${esc(sel.map((r) => r.spot).join(", "))}</small></h2><div class="list">${near.map(row).join("")}</div>
+         <h2>All Animals</h2><div class="list">${rows.map(row).join("")}</div>`
+      : `<div class="list">${rows.map(row).join("")}</div>`;
   }
   function pick(key) {
     st.ui.pick = st.ui.pick === key ? null : key;
@@ -550,8 +568,8 @@
     const q = $("#q").value.trim().toLowerCase();
     const groups = new Map();
     for (const it of ITEMS) {
-      if (it.src !== st.ui.src) continue;
-      if (!groups.has(it.group)) groups.set(it.group, { all: [], shown: [] });
+      if (!srcOn(it.src)) continue;
+      if (!groups.has(it.group)) groups.set(it.group, { src: it.src, all: [], shown: [] });
       const g = groups.get(it.group); g.all.push(it);
       if (st.ui.hide && status(it.id) === 2) continue;
       const hay = (it.name + " " + it.group + " " + it.recipe.map(label).join(" ")).toLowerCase();
@@ -560,12 +578,14 @@
     }
     const out = [...groups].filter(([, g]) => g.shown.length);
     if (!out.length) { $("#items").innerHTML = `<div class="empty"><p>No items match.</p></div>`; return; }
-    $("#items").innerHTML = out.map(([name, g]) => {
+    const both = new Set(out.map(([, g]) => g.src)).size > 1;
+    $("#items").innerHTML = out.map(([name, g], i) => {
+      const head = both && (i === 0 || out[i - 1][1].src !== g.src) ? `<h2 class="src-head">${g.src === "trapper" ? "Trapper" : "Pearson"}</h2>` : "";
       const done = g.all.filter((i) => status(i.id) === 2).length;
       const open = g.all.filter((i) => status(i.id) !== 2);
       const hunting = open.length > 0 && open.every((i) => status(i.id) === 1);
       const complete = done === g.all.length;
-      return `<div class="group">
+      return `${head}<div class="group">
         <div class="ghead">
           ${open.length ? `<button class="icon bow" data-huntset="${esc(name)}" aria-pressed="${hunting}" aria-label="Hunt for the whole ${esc(name)} set" title="${hunting ? "Stop hunting this set" : "Hunt this set"}">${ICON.bow}</button>` : `<span class="icon"></span>`}
           <h3>${esc(name)}</h3><span class="count">${done}/${g.all.length}</span>
@@ -584,7 +604,7 @@
       </div>`;
     }).join("");
   }
-  const inGroup = (name) => ITEMS.filter((i) => i.src === st.ui.src && i.group === name);
+  const inGroup = (name) => ITEMS.filter((i) => i.group === name); // set names are unique across sources
 
   // ---------- shell ----------
   // Arrow keys move between the Wildlife and Journal tabs, as screen reader users expect from a tab list.
@@ -600,7 +620,8 @@
     $("#view-animals").hidden = st.ui.tab !== "animals";
     $("#view-tracker").hidden = st.ui.tab !== "tracker";
     for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === st.ui.mode);
-    for (const b of document.querySelectorAll("[data-src]")) b.setAttribute("aria-pressed", b.dataset.src === st.ui.src);
+    for (const b of document.querySelectorAll("[data-src]")) b.setAttribute("aria-pressed", st.ui.srcs.includes(b.dataset.src));
+    $("#src-seg").classList.toggle("all", !st.ui.srcs.length);
     $("#hide-done").checked = st.ui.hide;
     const done = ITEMS.filter((i) => status(i.id) === 2).length;
     const hunting = ITEMS.filter((i) => status(i.id) === 1).length;
@@ -608,7 +629,7 @@
   }
   function render() { syncShell(); renderTypes(); renderAnimals(); renderPlan(); renderItems(); drawMap(false); }
   // After the hunting or crafted marks change: refresh the list, the best areas and the map.
-  function changed(fit) { save(); syncShell(); renderItems(); renderPlan(); drawMap(fit); }
+  function changed(fit) { save(); syncShell(); renderItems(); renderPlan(); renderAnimals(); drawMap(fit); }
 
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -618,12 +639,12 @@
     if (d.mode) { if (st.ui.mode !== d.mode) { st.ui.mode = d.mode; st.ui.pick = null; st.ui.type = null; } save(); syncShell(); renderTypes(); renderAnimals(); return drawMap(false); }
     if (d.type) { st.ui.type = st.ui.type === d.type ? null : d.type; save(); renderTypes(); renderAnimals(); return drawPins(); }
     if (d.pick) return pick(d.pick);
-    if (d.src) { st.ui.src = d.src; save(); syncShell(); return renderItems(); }
-    if (d.area) return pickArea(d.area);
+    if (d.src) { const s = st.ui.srcs; st.ui.srcs = s.includes(d.src) ? s.filter((x) => x !== d.src) : [...s, d.src]; save(); syncShell(); return renderItems(); }
+    if (d.area) return pickArea(d.area, e.shiftKey);
     if (d.hunt) { setStatus(d.hunt, status(d.hunt) === 1 ? 0 : 1); return changed(true); }
     if (d.done) { setStatus(d.done, status(d.done) === 2 ? 0 : 2); return changed(false); }
-    if (d.bulk === "hunt") { for (const i of ITEMS) if (i.src === st.ui.src && status(i.id) !== 2) setStatus(i.id, 1); return changed(true); }
-    if (d.bulk === "clear") { for (const i of ITEMS) if (status(i.id) === 1) setStatus(i.id, 0); area = null; return changed(true); }
+    if (d.bulk === "hunt") { for (const i of ITEMS) if (srcOn(i.src) && status(i.id) !== 2) setStatus(i.id, 1); return changed(true); }
+    if (d.bulk === "clear") { for (const i of ITEMS) if (status(i.id) === 1) setStatus(i.id, 0); st.ui.areas = []; return changed(true); }
     if (d.huntset) {
       const open = inGroup(d.huntset).filter((i) => status(i.id) !== 2);
       const on = !open.every((i) => status(i.id) === 1);

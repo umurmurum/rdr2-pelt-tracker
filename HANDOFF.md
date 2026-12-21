@@ -37,6 +37,10 @@ A local web app for tracking RDR2 story-mode Trapper items and Pearson camp upgr
 
 - **Accessibility (audited 2026-12-21, WCAG 2.1 AA):** all text passes contrast in both themes. Controls and icons are kept at 3:1 or more: checkbox borders, the dark-mode focus ring (`--ring` #e5786e), and set-hunted item bows (35% red with a deep red icon in light mode and a cream icon in dark mode, because white fails in light mode). Map pins get an `aria-label` via `named()`; the progress line is `aria-live`; arrow keys switch tabs. The user chose not to skip the legendary fly-to animation under reduced motion. Re-measure contrast after any color change.
 
+- **Best Areas selection (2026-12-21):** a click picks one area and centers it; shift-click (list or map) adds or removes areas, and the map fits all picked circles. Saved as `ui.areas`. In the Wildlife tab (Regular), an "In Selected Areas" list of the hunted animals found there sits above All Animals.
+- **Sources:** Trapper and Pearson are independent toggles saved as `ui.srcs`; none picked shows both, and both buttons then look lightly selected (`.seg.all`). With both showing, small Trapper/Pearson headings separate the sets.
+- **Favicon:** `favicon.svg`, the bow on the accent red.
+
 ## Decisions the user made (keep these)
 - **Design:** shadcn/ui-style, minimal and clean, in the RDR2 sepia palette. Headers, tabs, buttons, legend entries and part names (Pelt, Feather, Carcass, Antler) use Title Case. The selected tab or switch option is bold; the others are regular weight.
 - **Map:** the user's own map image, served as tiles for speed (like IGN's map), with faded edges.

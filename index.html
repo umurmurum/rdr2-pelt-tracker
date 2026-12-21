@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pelt Tracker</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -30,10 +31,10 @@
     <section class="view" id="view-animals" role="tabpanel" aria-labelledby="tab-animals">
       <div class="tools">
         <div class="seg" role="group" aria-label="Animal kind">
-          <button data-mode="legendary">Legendary</button>
           <button data-mode="regular">Regular</button>
+          <button data-mode="legendary">Legendary</button>
         </div>
-        <input id="aq" type="search" placeholder="Search animals" aria-label="Search animals" autocomplete="off">
+        <input id="aq" type="search" placeholder="Search" aria-label="Search animals" autocomplete="off">
         <div class="types" role="group" aria-label="Filter by type" id="types"></div>
       </div>
       <div id="animals"></div>
@@ -41,7 +42,7 @@
 
     <section class="view" id="view-tracker" role="tabpanel" aria-labelledby="tab-tracker">
       <div class="tools">
-        <div class="seg" role="group" aria-label="Source">
+        <div class="seg" id="src-seg" role="group" aria-label="Show sets from (none picked shows both)">
           <button data-src="trapper">Trapper</button>
           <button data-src="pearson">Pearson</button>
         </div>

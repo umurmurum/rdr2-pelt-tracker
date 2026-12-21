@@ -67,6 +67,9 @@ h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
 .tabs button[aria-selected="true"], .seg button[aria-pressed="true"] {
   background: var(--card); color: var(--foreground); font-weight: 700; box-shadow: 0 1px 2px #1f1a1426;
 }
+/* Trapper/Pearson with neither picked: both show, so both look lightly selected. */
+.seg.all button { background: color-mix(in srgb, var(--card) 55%, transparent); color: var(--foreground); }
+.src-head { margin-top: 4px; }
 .view { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
 .view[hidden] { display: none; }
 
@@ -102,6 +105,7 @@ h2 small { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
 #plan:empty { display: none; }
 #plan { margin-bottom: 22px; }
 .region { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 9px 12px; width: 100%; text-align: left; border: 0; background: transparent; }
+.region { user-select: none; } /* shift-click picks several; don't select text */
 .region:hover { background: var(--muted); }
 .region.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .region .rank { font-weight: 600; color: var(--muted-foreground); }
@@ -146,6 +150,8 @@ h2 small { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
 .note { color: var(--muted-foreground); font-size: 12px; font-style: italic; }
 .icon { width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 6px; color: var(--muted-foreground); }
 .icon:hover { background: var(--muted); color: var(--foreground); }
+/* The checkbox hugs the right edge of its 32px button, so the row's right padding matches the left. */
+.done-btn { place-items: center end; padding: 0; }
 .icon svg { width: 16px; height: 16px; }
 .bow { width: 30px; height: 30px; border: 1px solid var(--input); background: var(--background); color: var(--muted-foreground); }
 .bow svg { width: 17px; height: 17px; }
