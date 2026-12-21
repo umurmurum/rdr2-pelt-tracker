@@ -160,7 +160,7 @@ h2 small { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
 #map { position: absolute; inset: 0; background: var(--map-bg); }
 /* Overlap tiles by half a pixel so fractional zoom never shows seams between them.
    Leaflet blends tiles with plus-lighter, which turns any overlap into a light line, so blend normally. */
-.leaflet-container img.leaflet-tile { mix-blend-mode: normal; width: 256.5px !important; height: 256.5px !important; }
+.leaflet-container img.leaflet-tile { mix-blend-mode: normal; width: calc(var(--tile, 256px) + 0.5px) !important; height: calc(var(--tile, 256px) + 0.5px) !important; }
 /* Plain opacity, no blend mode: blending forces the browser to recomposite the map on every frame. */
 .leaflet-habitat-pane { opacity: 1; } /* habitat shapes carry their own highlighter opacity */
 .leaflet-container { font: inherit; }
@@ -192,6 +192,6 @@ h2 small { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
 .area-pin.on { background: var(--accent); color: #fff; border-color: #fff; transform: scale(1.25); }
 .legend .area-pin.mini { width: 16px; height: 16px; font-size: 9px; border-width: 1.5px; font-style: normal; }
 .heat-scale { gap: 8px !important; }
-.ramp { display: inline-block; width: 72px; height: 8px; border-radius: 99px; background: linear-gradient(90deg, rgb(46,92,230), rgb(40,196,222) 30%, rgb(246,214,60) 60%, rgb(244,140,36) 80%, rgb(214,34,26)); }
+.ramp { display: inline-block; width: 72px; height: 8px; border-radius: 99px; background: linear-gradient(90deg, rgba(240,218,128,.5), rgba(242,196,58,.56) 25%, rgba(240,134,32,.62) 50%, rgba(208,40,24,.69) 75%, rgba(122,6,10,.75)); }
 .heat-scale.faint .ramp { opacity: .45; width: 40px; }
 .area-tip .tip-body { white-space: normal; width: max-content; line-height: 1.45; }

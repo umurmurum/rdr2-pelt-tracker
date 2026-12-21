@@ -47,21 +47,30 @@
   if (!["trapper", "pearson"].includes(st.ui.src)) st.ui.src = "trapper";
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   const status = (id) => st.s[id] || 0; // 0 none, 1 hunting, 2 crafted
-  const setStatus = (id, v) => { if (v) st.s[id] = v; else delete st.s[id]; };
+  const setStatus = (id, v) => { if (v) st.s[id] = v; else delete st.s[id]; planCache = null; };
+  let planCache = null; // the Best Areas ranking, rebuilt only after a hunting or crafted mark changes
   let hover = null;
 
   // ---------- map ----------
   const ll = ([x, y]) => [-y, x];
   const IMG = [[-H, 0], [0, W]];
+  // 1 app unit = 1.25 px at zoom 0, so zoom 2 shows the source image (10000 px wide) at exactly full resolution.
+  // Must match SCALE in tools/tiles.swift.
+  const CRS = L.extend({}, L.CRS.Simple, { transformation: new L.Transformation(1.25, 0, -1.25, 0) });
   const map = L.map("map", {
-    crs: L.CRS.Simple, minZoom: -2, maxZoom: 3, zoomSnap: 0.25, zoomDelta: 0.5, scrollWheelZoom: false,
+    crs: CRS, minZoom: -2.25, maxZoom: 2.5, zoomSnap: 0.25, zoomDelta: 0.5, scrollWheelZoom: false,
     attributionControl: false, maxBounds: [[-H - 200, -200], [200, W + 200]], maxBoundsViscosity: 0.8
   });
   // Bump TILES_V whenever the tiles are regenerated, so browsers fetch the new ones instead of cached copies.
-  const TILES_V = 2;
+  const TILES_V = 3;
+  // On Retina screens, show each 256 px tile in 128 CSS px (one level deeper), so the map is drawn at the
+  // screen's real resolution instead of being stretched 2x.
+  const RETINA = window.devicePixelRatio >= 1.5, TILE_CSS = RETINA ? 128 : 256;
+  map.getContainer().style.setProperty("--tile", TILE_CSS + "px");
   L.tileLayer(`tiles/{z}/{x}/{y}.jpg?v=${TILES_V}`, {
-    tileSize: 256, minZoom: -2, maxZoom: 3, minNativeZoom: -2, maxNativeZoom: 2,
-    bounds: IMG, noWrap: true, keepBuffer: 3
+    tileSize: TILE_CSS, zoomOffset: RETINA ? 1 : 0, minZoom: -3, maxZoom: 3,
+    minNativeZoom: RETINA ? -3 : -2, maxNativeZoom: RETINA ? 1 : 2,
+    bounds: IMG, noWrap: true, keepBuffer: 2, updateWhenZooming: false
   }).addTo(map);
 
   // The image's edges fade into --map-bg inside the tiles themselves (tools/tiles.swift), which costs nothing per frame.
@@ -100,25 +109,72 @@
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
   // Habitats are drawn like a felt highlighter: the guide's dots melt into one shape with a slightly
-  // wobbly edge (each dot's size varies a little), a translucent fill and a darker inked rim. Cached per animal.
-  // Two bumps per dot: a wide one smooths the guide's 6-unit grid into soft edges, and a narrow one keeps
-  // lone dots visible as round marks. The shape is wherever either passes its own edge value.
-  const HAB_R = 8, HAB_WIDE = 20, HAB_WIDE_T = 2, hlCache = new Map();
-  function habRings(pts) {
-    const dots = pts.map(([x, y]) => [x, y, 0, wobble(x, y)]);
-    const wide = blobField(dots, HAB_WIDE), narrow = blobField(dots, HAB_R * 1.6);
+  // wobbly edge (each dot's size varies a little), a translucent fill and a darker inked rim.
+  // Two bumps per dot, added together like metaballs, so neighbours join with smooth, watery necks:
+  // a wide one smooths the guide's 6-unit grid into soft edges, a narrow one keeps lone dots round.
+  // Two detail levels: zoomed out, a much wider bump bridges small gaps into big, simple blobs (fine
+  // detail there just reads as noise); zoomed in, a tighter one follows the guide closely.
+  const HAB_R = 8, hlCache = new Map();
+  // hole: gaps inside a blob smaller than this many square units are filled in, so blobs read as solid.
+  const HAB_LOD = { far: { reach: 40, t: 12, blur: 3, hole: 5000 }, near: { reach: 26, t: 4, blur: 2, hole: 400 } };
+  const lodFor = (z) => (z < 0.25 ? "far" : "near");
+  function habRings(pts, lod) {
+    const L_ = HAB_LOD[lod], dots = pts.map(([x, y]) => [x, y, 0, wobble(x, y)]);
+    const wide = blobField(dots, L_.reach), narrow = blobField(dots, HAB_R * 1.6);
     const f = wide.f, n = narrow.f;
-    for (let k = 0; k < f.length; k++) f[k] = Math.max(f[k] / HAB_WIDE_T, n[k] / AREA_T);
-    return blobRings(f, 1, wide.box);
+    for (let k = 0; k < f.length; k++) f[k] = f[k] / L_.t + n[k] / AREA_T;
+    // Blur away what's left of the grid, then round the traced corners: no sharp points at any zoom.
+    smoothField(f, wide.box, L_.blur);
+    return blobRings(f, 1, wide.box).filter((r) => !isSmallHole(r, f, L_.hole)).map(chaikin);
   }
-  const wobble = (x, y) => { let h = (x * 73856093) ^ (y * 19349663); h = (h ^ (h >>> 13)) * 1274126177; return 0.82 + 0.4 * (((h ^ (h >>> 16)) >>> 0) % 1000) / 1000; };
+  // A ring is a hole if the side it encloses is empty. Its signed area says which side it encloses (the
+  // left of travel when positive); sampling the field just to the left says whether that side is filled.
+  function isSmallHole(r, f, minArea) {
+    let a = 0;
+    for (let i = 0; i < r.length; i++) { const [x1, y1] = r[i], [x2, y2] = r[(i + 1) % r.length]; a += x1 * y2 - x2 * y1; }
+    a /= 2;
+    if (Math.abs(a) >= minArea) return false;
+    let best = 0, bi = 0; // sample beside the ring's longest step, where the direction is most reliable
+    for (let i = 0; i < r.length; i++) { const [x1, y1] = r[i], [x2, y2] = r[(i + 1) % r.length], d = Math.hypot(x2 - x1, y2 - y1); if (d > best) { best = d; bi = i; } }
+    const [x1, y1] = r[bi], [x2, y2] = r[(bi + 1) % r.length];
+    const mx = (x1 + x2) / 2 - ((y2 - y1) / best) * 1.5, my = (y1 + y2) / 2 + ((x2 - x1) / best) * 1.5;
+    const leftFilled = f[Math.round(my / G) * FW + Math.round(mx / G)] > 1;
+    return (a > 0) !== leftFilled;
+  }
+  function habShape(key, pts, lod) {
+    const ck = key + "|" + lod;
+    if (!hlCache.has(ck)) hlCache.set(ck, habRings(pts, lod));
+    return hlCache.get(ck);
+  }
+  // Two passes of a 3x3 box blur, inside the given grid box only.
+  function smoothField(f, [i0, i1, j0, j1], passes) {
+    const tmp = new Float32Array(f.length);
+    for (let p = 0; p < passes; p++) {
+      for (let j = j0; j <= j1; j++) for (let i = i0 + 1; i < i1; i++) { const k = j * FW + i; tmp[k] = (f[k - 1] + f[k] + f[k + 1]) / 3; }
+      for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const k = j * FW + i; f[k] = (tmp[k - FW] + tmp[k] + tmp[k + FW]) / 3; }
+    }
+  }
+  // One round of Chaikin corner cutting: each corner becomes two points a quarter of the way along its edges.
+  function chaikin(r) {
+    const out = [];
+    for (let i = 0; i < r.length; i++) {
+      const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length];
+      out.push([0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by], [0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by]);
+    }
+    return out;
+  }
+  const wobble = (x, y) => { let h = (x * 73856093) ^ (y * 19349663); h = (h ^ (h >>> 13)) * 1274126177; return 0.88 + 0.28 * (((h ^ (h >>> 16)) >>> 0) % 1000) / 1000; };
+  let habShown = null; // { key, pts, lod } of the habitat on the map, to swap detail levels on zoom
   function drawPts(pts, key) {
     habLayer.clearLayers();
+    habShown = null;
     if (!pts.length) return;
-    let rings = key && hlCache.get(key);
-    if (!rings) { rings = habRings(pts); if (key) hlCache.set(key, rings); }
+    const lod = lodFor(map.getZoom());
+    habShown = { key, pts, lod };
+    const rings = habShape(key, pts, lod);
     L.polygon(rings.map((r) => r.map(ll)), { renderer: habRenderer, color: "#b3261e", weight: 2, opacity: 0.55, fillColor: "#c8372a", fillOpacity: 0.42, lineJoin: "round", smoothFactor: 0.3, interactive: false }).addTo(habLayer);
   }
+  map.on("zoomend", () => { if (habShown && lodFor(map.getZoom()) !== habShown.lod) drawPts(habShown.pts, habShown.key); });
   function drawHabitat(key, fit) {
     const h = key && HAB[key];
     drawPts(h ? h.pts : [], key);
@@ -178,7 +234,7 @@
     const left = st.ui.mode === "legendary"
       ? `<span><i class="leg-pin"></i>Legendary Start Point</span>`
       : shown ? `<span><i class="dot hab"></i>${esc(showName(shown))}</span>` : `<span>Pick an animal to see where it lives</span>`;
-    const hunting = areaOverlay._map ? `<span class="heat-scale faint"><i class="ramp"></i>Hunting Areas</span>` : "";
+    const hunting = areaShape ? `<span class="heat-scale faint"><i class="ramp"></i>Hunting Areas</span>` : "";
     $("#legend").innerHTML = `${left}${hunting}<span class="hint">Alt+click copies coordinates</span>`;
   }
 
@@ -289,7 +345,8 @@
       for (let i = Math.max(0, cx - cr); i <= Math.min(GW - 1, cx + cr); i++) best = Math.max(best, f[j * GW + i]);
     return best;
   }
-  function plan() {
+  function plan() { return planCache || (planCache = buildPlan()); }
+  function buildPlan() {
     const items = ITEMS.filter((i) => status(i.id) === 1);
     const need = new Map(), legs = new Set();
     for (const it of items) for (const p of it.recipe) {
@@ -305,8 +362,9 @@
     return { items, animals, legs: [...legs].sort(), ranked, unplaced: animals.filter((a) => !placed.has(a)) };
   }
   let area = null;
-  // Thermal palette, coolest to hottest: blue, cyan, yellow, orange, red.
-  const THERMAL = [[0, [46, 92, 230]], [0.3, [40, 196, 222]], [0.6, [246, 214, 60]], [0.8, [244, 140, 36]], [1, [214, 34, 26]]];
+  // Heat palette, fewest to most of your animals: a softer, less saturated yellow at the very bottom, then
+  // yellow, orange, red, and a deep, fully saturated dark red at the top.
+  const THERMAL = [[0, [240, 218, 128]], [0.25, [242, 196, 58]], [0.5, [240, 134, 32]], [0.75, [208, 40, 24]], [1, [122, 6, 10]]];
   function thermal(t) {
     t = Math.min(1, Math.max(0, t));
     for (let i = 1; i < THERMAL.length; i++) {
@@ -326,17 +384,30 @@
   const CP = 4; // color-pixel size of the area canvas, in app units
   map.createPane("areas").style.zIndex = 370;
   map.getPane("areas").style.pointerEvents = "none";
-  const NS = "http://www.w3.org/2000/svg";
-  const clipSvg = document.createElementNS(NS, "svg");
-  clipSvg.setAttribute("width", 0); clipSvg.setAttribute("height", 0); clipSvg.style.position = "absolute";
-  clipSvg.innerHTML = `<clipPath id="area-clip" clipPathUnits="objectBoundingBox"><path/></clipPath>`;
-  document.body.appendChild(clipSvg);
   const areaCanvas = document.createElement("canvas");
   areaCanvas.width = Math.ceil(W / CP); areaCanvas.height = Math.ceil(H / CP);
-  areaCanvas.style.clipPath = "url(#area-clip)";
-  const areaOverlay = L.svgOverlay(areaCanvas, IMG, { pane: "areas", interactive: false });
-  const rimRenderer = L.canvas({ pane: "areas", padding: 0.3 });
-  const rimLayer = L.layerGroup();
+  // The merged outline, drawn into Leaflet's map canvas: clip to the outline, paint the small color canvas
+  // through it, then ink a thin rim. It repaints only when a move ends; while moving, the canvas just slides.
+  const areaRenderer = L.canvas({ pane: "areas", padding: 0.3 });
+  const AreaShape = L.Polygon.extend({
+    _updatePath() {
+      const r = this._renderer, ctx = r._ctx;
+      if (!r._drawing || !this._parts.length) return;
+      ctx.save();
+      ctx.beginPath();
+      for (const part of this._parts) { part.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); }
+      ctx.save();
+      ctx.clip("evenodd");
+      const a = this._map.latLngToLayerPoint([0, 0]), b = this._map.latLngToLayerPoint([-H, W]);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(areaCanvas, a.x, a.y, b.x - a.x, b.y - a.y);
+      ctx.restore();
+      ctx.globalAlpha = 0.5; ctx.strokeStyle = "#2e2418"; ctx.lineWidth = 1.25; ctx.lineJoin = "round";
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+  let areaShape = null;
   let areaKey = "";
   function updateAreas(P) {
     const maxSum = Math.max(0.001, ...P.ranked.map((r) => r.sum));
@@ -344,8 +415,8 @@
     const key = circles.map((c) => `${c.x},${c.y},${c.t.toFixed(2)}`).join("|");
     if (key === areaKey) return;
     areaKey = key;
-    rimLayer.clearLayers();
-    if (!circles.length) { areaOverlay.remove(); rimLayer.remove(); return; }
+    if (areaShape) { areaShape.remove(); areaShape = null; }
+    if (!circles.length) return;
     // 1. The field, and a heat-weighted field for blending colors where circles meet.
     const { f, ft, box } = blobField(circles.map((c) => [c.x, c.y, c.t]), AREA_REACH);
     // 2. Colors, a little past the outline so the clip edge never shows a gap.
@@ -354,16 +425,13 @@
       const k = Math.min(FH - 1, Math.round((y + 0.5) * CP / G)) * FW + Math.min(FW - 1, Math.round((x + 0.5) * CP / G));
       if (f[k] < AREA_T * 0.25) continue;
       const rgb = thermal(ft[k] / f[k]), o = (y * areaCanvas.width + x) * 4;
-      img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 158;
+      // Hotter areas are also more solid: about 50% opacity at the bottom of the scale, 75% at the top.
+      img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = Math.round(255 * (0.5 + 0.25 * ft[k] / f[k]));
     }
     ctx.putImageData(img, 0, 0);
-    // 3. The outline, used both to clip the colors and to draw a thin rim.
+    // 3. The outline, which clips the colors and carries the rim.
     const rings = blobRings(f, AREA_T, box);
-    clipSvg.querySelector("path").setAttribute("d", rings.map((r) => "M" + r.map(([x, y]) => `${(x / W).toFixed(5)} ${(y / H).toFixed(5)}`).join("L") + "Z").join(""));
-    clipSvg.querySelector("path").setAttribute("clip-rule", "evenodd");
-    L.polygon(rings.map((r) => [r.map(ll)]), { renderer: rimRenderer, fill: false, color: "#2e2418", opacity: 0.5, weight: 1.25, smoothFactor: 0.4, interactive: false }).addTo(rimLayer);
-    if (!areaOverlay._map) areaOverlay.addTo(map);
-    if (!rimLayer._map) rimLayer.addTo(map);
+    areaShape = new AreaShape(rings.map((r) => [r.map(ll)]), { renderer: areaRenderer, smoothFactor: 0.4, interactive: false }).addTo(map);
   }
 
   function renderPlan() {
@@ -560,11 +628,12 @@
   window.addEventListener("storage", (e) => { if (e.key === KEY) location.reload(); });
 
   render();
-  // Trace every habitat while the browser is idle, so hovering the list never waits on it.
+  // Trace every habitat while the browser is idle, so hovering the list or hunting a set never waits on it.
   const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 50));
-  const todo = Object.keys(HAB);
+  // Density maps first (a few ms each, used by the Best Areas ranking), then the slower habitat outlines.
+  const todo = [...Object.keys(HAB).map((k) => () => presence(k)), ...["far", "near"].flatMap((lod) => Object.keys(HAB).map((k) => () => habShape(k, HAB[k].pts, lod)))];
   (function warm(dl) {
-    while (todo.length && dl.timeRemaining() > 4) { const k = todo.shift(); if (!hlCache.has(k)) hlCache.set(k, habRings(HAB[k].pts)); }
+    while (todo.length && dl.timeRemaining() > 2) todo.shift()();
     if (todo.length) idle(warm);
   })({ timeRemaining: () => 0 });
   if (st.ui.pick || st.ui.tab === "tracker") drawMap(true);
