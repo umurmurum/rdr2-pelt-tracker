@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pelt tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <header class="head">
+      <h1>Pelt tracker</h1>
+      <p class="sub" id="progress"></p>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-hunt" aria-controls="view-hunt" data-tab="hunt">Hunt</button>
+      <button role="tab" id="tab-items" aria-controls="view-items" data-tab="items">Items</button>
+    </div>
+
+    <section class="view" id="view-hunt" role="tabpanel" aria-labelledby="tab-hunt">
+      <div class="seg" role="group" aria-label="What to hunt for">
+        <button data-scope="flagged">Flagged items</button>
+        <button data-scope="all">Everything left</button>
+      </div>
+      <div id="hunt"></div>
+    </section>
+
+    <section class="view" id="view-items" role="tabpanel" aria-labelledby="tab-items">
+      <div class="tools">
+        <input id="q" type="search" placeholder="Search items or animals" aria-label="Search items or animals" autocomplete="off">
+        <div class="row">
+          <div class="seg" role="group" aria-label="Source">
+            <button data-src="all">All</button>
+            <button data-src="trapper">Trapper</button>
+            <button data-src="pearson">Pearson</button>
+          </div>
+          <label class="switch"><input type="checkbox" id="hide-done"> Hide crafted</label>
+        </div>
+      </div>
+      <div id="items"></div>
+    </section>
+  </aside>
+
+  <main class="mapwrap">
+    <div id="map" aria-label="Map of where the animals you still need live"></div>
+    <div class="legend" id="legend"></div>
+    <div class="toast" id="toast" role="status" hidden></div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
