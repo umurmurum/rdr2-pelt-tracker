@@ -3,7 +3,7 @@
 Read this first when you continue this project in a new session.
 
 ## What this is
-A local web app for tracking RDR2 story-mode Trapper items and Pearson camp upgrades. Open `index.html` in a browser. There's no build step and no server. It needs internet for Leaflet (cdnjs) and Inter (Google Fonts). Some embedded browser previews can't run it from a file: serve the folder with `python3 -m http.server 8765 --bind 127.0.0.1 --directory <project>` and open http://127.0.0.1:8765/.
+A local web app for tracking RDR2 story-mode Trapper items and Pearson camp upgrades. Open `index.html` in a browser. There's no build step and no server. It works offline: Leaflet 1.9.4 and the Inter font are kept in `vendor/`. Some embedded browser previews can't run it from a file: serve the folder with `python3 -m http.server 8765 --bind 127.0.0.1 --directory <project>` and open http://127.0.0.1:8765/.
 
 - `data.js`: hand-kept data.
   - `ITEMS`: recipes.
