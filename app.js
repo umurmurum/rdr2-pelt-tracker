@@ -18,7 +18,7 @@
 
   // ---------- data ----------
   const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  const KIND = { P: "pelt", L: "legendary pelt", F: "feather", C: "carcass", A: "antler" };
+  const KIND = { P: "Pelt", L: "Legendary Pelt", F: "Feather", C: "Carcass", A: "Antler" };
   const parse = (s) => {
     const m = s.match(/^(?:(\d+)\s+)?(?:([LFCA]):)?(.+)$/);
     return { n: +(m[1] || 1), kind: m[2] || "P", animal: m[3] };
@@ -54,28 +54,17 @@
   const ll = ([x, y]) => [-y, x];
   const IMG = [[-H, 0], [0, W]];
   const map = L.map("map", {
-    crs: L.CRS.Simple, minZoom: -2, maxZoom: 3, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 90,
+    crs: L.CRS.Simple, minZoom: -2, maxZoom: 3, zoomSnap: 0.25, zoomDelta: 0.5, scrollWheelZoom: false,
     attributionControl: false, maxBounds: [[-H - 200, -200], [200, W + 200]], maxBoundsViscosity: 0.8
   });
-  L.tileLayer("tiles/{z}/{x}/{y}.jpg", {
+  // Bump TILES_V whenever the tiles are regenerated, so browsers fetch the new ones instead of cached copies.
+  const TILES_V = 2;
+  L.tileLayer(`tiles/{z}/{x}/{y}.jpg?v=${TILES_V}`, {
     tileSize: 256, minZoom: -2, maxZoom: 3, minNativeZoom: -2, maxNativeZoom: 2,
     bounds: IMG, noWrap: true, keepBuffer: 3
   }).addTo(map);
 
-  // Fade the map image's edges into the page background, so it never ends in a hard line.
-  const PAD = 800, F = 240;
-  const fade = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  fade.setAttribute("viewBox", `${-PAD} ${-PAD} ${W + 2 * PAD} ${H + 2 * PAD}`);
-  fade.setAttribute("preserveAspectRatio", "none");
-  const grad = (id, x1, y1, x2, y2) => `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">
-      <stop offset="0" class="fade-stop"/><stop offset="1" class="fade-stop" stop-opacity="0"/></linearGradient>`;
-  fade.innerHTML = `<defs>${grad("fl", 0, 0, 1, 0)}${grad("fr", 1, 0, 0, 0)}${grad("ft", 0, 0, 0, 1)}${grad("fb", 0, 1, 0, 0)}</defs>
-    <path class="fade-fill" fill-rule="evenodd" d="M${-PAD} ${-PAD}h${W + 2 * PAD}v${H + 2 * PAD}h${-(W + 2 * PAD)}z M0 0v${H}h${W}v${-H}z"/>
-    <rect x="0" y="0" width="${F}" height="${H}" fill="url(#fl)"/><rect x="${W - F}" y="0" width="${F}" height="${H}" fill="url(#fr)"/>
-    <rect x="0" y="0" width="${W}" height="${F}" fill="url(#ft)"/><rect x="0" y="${H - F}" width="${W}" height="${F}" fill="url(#fb)"/>`;
-  map.createPane("fade").style.zIndex = 350;
-  map.getPane("fade").style.pointerEvents = "none";
-  L.svgOverlay(fade, [[-H - PAD, -PAD], [PAD, W + PAD]], { pane: "fade", interactive: false }).addTo(map);
+  // The image's edges fade into --map-bg inside the tiles themselves (tools/tiles.swift), which costs nothing per frame.
 
   map.createPane("habitat").style.zIndex = 380;
   const habRenderer = L.canvas({ pane: "habitat", padding: 0.5 });
@@ -83,15 +72,56 @@
   const pinLayer = L.layerGroup().addTo(map);
   const planLayer = L.layerGroup().addTo(map);
   map.fitBounds([[-1480, 150], [-200, 1950]]);
+
+  // Smooth zoom: the mouse wheel and trackpad pinch glide toward a target zoom in one continuous motion,
+  // anchored at the cursor. Each frame uses Leaflet's pinch path (CSS transforms only); tiles load once it settles.
+  (function smoothWheel() {
+    let target = null, anchor = null, raf = 0;
+    map.getContainer().addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (map._animatingZoom) return;
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      const k = e.ctrlKey ? 1 / 90 : 1 / 300; // pinch sends small deltas; a wheel notch sends ~100
+      if (target === null) { target = map.getZoom(); map._stop(); map._moveStart(true, false); }
+      target = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), target - dy * k));
+      anchor = map.mouseEventToContainerPoint(e);
+      if (!raf) raf = requestAnimationFrame(step);
+    }, { passive: false });
+    function step() {
+      raf = 0;
+      const z = map.getZoom(), z2 = Math.abs(target - z) < 0.003 ? target : z + (target - z) * 0.2;
+      const half = map.getSize().divideBy(2);
+      const offset = anchor.subtract(half).multiplyBy(1 - 1 / map.getZoomScale(z2, z));
+      map._move(map.containerPointToLatLng(half.add(offset)), z2, { pinch: true, round: false });
+      if (z2 === target) { target = null; map._moveEnd(true); return; }
+      raf = requestAnimationFrame(step);
+    }
+  })();
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
-  function drawPts(pts) {
+  // Habitats are drawn like a felt highlighter: the guide's dots melt into one shape with a slightly
+  // wobbly edge (each dot's size varies a little), a translucent fill and a darker inked rim. Cached per animal.
+  // Two bumps per dot: a wide one smooths the guide's 6-unit grid into soft edges, and a narrow one keeps
+  // lone dots visible as round marks. The shape is wherever either passes its own edge value.
+  const HAB_R = 8, HAB_WIDE = 20, HAB_WIDE_T = 2, hlCache = new Map();
+  function habRings(pts) {
+    const dots = pts.map(([x, y]) => [x, y, 0, wobble(x, y)]);
+    const wide = blobField(dots, HAB_WIDE), narrow = blobField(dots, HAB_R * 1.6);
+    const f = wide.f, n = narrow.f;
+    for (let k = 0; k < f.length; k++) f[k] = Math.max(f[k] / HAB_WIDE_T, n[k] / AREA_T);
+    return blobRings(f, 1, wide.box);
+  }
+  const wobble = (x, y) => { let h = (x * 73856093) ^ (y * 19349663); h = (h ^ (h >>> 13)) * 1274126177; return 0.82 + 0.4 * (((h ^ (h >>> 16)) >>> 0) % 1000) / 1000; };
+  function drawPts(pts, key) {
     habLayer.clearLayers();
-    for (const p of pts) L.circle(ll(p), { radius: 8, stroke: false, fillOpacity: 1, fillColor: "#b3261e", renderer: habRenderer, interactive: false }).addTo(habLayer);
+    if (!pts.length) return;
+    let rings = key && hlCache.get(key);
+    if (!rings) { rings = habRings(pts); if (key) hlCache.set(key, rings); }
+    L.polygon(rings.map((r) => r.map(ll)), { renderer: habRenderer, color: "#b3261e", weight: 2, opacity: 0.55, fillColor: "#c8372a", fillOpacity: 0.42, lineJoin: "round", smoothFactor: 0.3, interactive: false }).addTo(habLayer);
   }
   function drawHabitat(key, fit) {
     const h = key && HAB[key];
-    drawPts(h ? h.pts : []);
+    drawPts(h ? h.pts : [], key);
     if (!h) return;
     if (fit) {
       const b = L.latLngBounds(h.pts.map(ll));
@@ -115,6 +145,10 @@
   }
   function drawMap(fit) {
     planLayer.clearLayers();
+    hideTip(); if (st.ui.tab !== "tracker") shownPlan = null;
+    // Hunting areas stay on the map in both tabs: full strength in the Tracker, faint under the Animals tab's habitats.
+    updateAreas(plan());
+    map.getPane("areas").style.opacity = st.ui.tab === "tracker" ? 1 : 0.38;
     if (st.ui.tab === "tracker") { drawPlan(fit); return legend(); }
     if (st.ui.mode === "regular") drawHabitat(hover || st.ui.pick, fit && !hover);
     else habLayer.clearLayers();
@@ -137,14 +171,74 @@
     if (st.ui.tab === "tracker") {
       const P = plan();
       $("#legend").innerHTML = !P.items.length ? `<span>Hunt a set in the Tracker to see where to go</span><span class="hint">Alt+click copies coordinates</span>`
-        : `${P.animals.length ? `<span class="heat-scale">Fewer<i class="ramp"></i>More of your ${P.animals.length} animals</span><span><i class="area-pin mini">1</i>Best areas</span>` : ""}${P.legs.length ? `<span><i class="leg-pin"></i>Legendary start point</span>` : ""}`;
+        : `${P.animals.length ? `<span class="heat-scale">Fewer<i class="ramp"></i>More</span><span><i class="area-pin mini">1</i>Best Areas</span>` : ""}${P.legs.length ? `<span><i class="leg-pin"></i>Legendary Start Point</span>` : ""}`;
       return;
     }
     const shown = st.ui.mode === "regular" ? (hover || st.ui.pick) : null;
     const left = st.ui.mode === "legendary"
-      ? `<span><i class="leg-pin"></i>Legendary animal start point</span>`
-      : shown ? `<span><i class="dot"></i>${esc(showName(shown))} habitat</span>` : `<span>Pick an animal to see where it lives</span>`;
-    $("#legend").innerHTML = `${left}<span class="hint">Alt+click copies coordinates</span>`;
+      ? `<span><i class="leg-pin"></i>Legendary Start Point</span>`
+      : shown ? `<span><i class="dot hab"></i>${esc(showName(shown))}</span>` : `<span>Pick an animal to see where it lives</span>`;
+    const hunting = areaOverlay._map ? `<span class="heat-scale faint"><i class="ramp"></i>Hunting Areas</span>` : "";
+    $("#legend").innerHTML = `${left}${hunting}<span class="hint">Alt+click copies coordinates</span>`;
+  }
+
+  // ---------- merged-circle shapes (hunting areas and habitats) ----------
+  // Each circle adds a smooth bump that reaches 1.6x its radius; the shape is wherever the sum passes the value a
+  // lone circle has at its own edge (AREA_T). Lone circles stay exact; near neighbours melt together with a soft neck.
+  const G = 2, FW = Math.ceil(W / G) + 2, FH = Math.ceil(H / G) + 2; // field grid, in app units
+  const AREA_T = Math.pow(1 - 1 / 2.56, 2);
+  // circles: [x, y, heat, scale]. Returns the field, the heat-weighted field, and the grid box that holds them.
+  function blobField(circles, reach) {
+    const f = new Float32Array(FW * FH), ft = new Float32Array(FW * FH);
+    let bi0 = FW, bi1 = 0, bj0 = FH, bj1 = 0;
+    for (const [x, y, t = 0, sc = 1] of circles) {
+      const rr = reach * sc;
+      const i0 = Math.max(1, Math.floor((x - rr) / G)), i1 = Math.min(FW - 2, Math.ceil((x + rr) / G));
+      const j0 = Math.max(1, Math.floor((y - rr) / G)), j1 = Math.min(FH - 2, Math.ceil((y + rr) / G));
+      bi0 = Math.min(bi0, i0); bi1 = Math.max(bi1, i1); bj0 = Math.min(bj0, j0); bj1 = Math.max(bj1, j1);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const d2 = ((i * G - x) ** 2 + (j * G - y) ** 2) / (rr * rr);
+        if (d2 >= 1) continue;
+        const g = (1 - d2) * (1 - d2), k = j * FW + i;
+        f[k] += g; ft[k] += g * t;
+      }
+    }
+    return { f, ft, box: [Math.max(0, bi0 - 1), Math.min(FW - 1, bi1 + 1), Math.max(0, bj0 - 1), Math.min(FH - 1, bj1 + 1)] };
+  }
+  // Marching squares: the closed outlines where the field crosses T, as rings of [x, y] in app units.
+  function blobRings(f, T, [bi0, bi1, bj0, bj1]) {
+    const pt = new Map(), next = new Map();
+    const at = (a, b) => (T - a) / (b - a);
+    const edgeH = (i, j) => { const k = 2 * (j * FW + i); if (!pt.has(k)) pt.set(k, [(i + at(f[j * FW + i], f[j * FW + i + 1])) * G, j * G]); return k; };
+    const edgeV = (i, j) => { const k = 2 * (j * FW + i) + 1; if (!pt.has(k)) pt.set(k, [i * G, (j + at(f[j * FW + i], f[(j + 1) * FW + i])) * G]); return k; };
+    const link = (a, b) => { (next.get(a) || next.set(a, []).get(a)).push(b); (next.get(b) || next.set(b, []).get(b)).push(a); };
+    for (let j = bj0; j < bj1; j++) for (let i = bi0; i < bi1; i++) {
+      const c = (f[j * FW + i] > T ? 1 : 0) | (f[j * FW + i + 1] > T ? 2 : 0) | (f[(j + 1) * FW + i + 1] > T ? 4 : 0) | (f[(j + 1) * FW + i] > T ? 8 : 0);
+      if (c === 0 || c === 15) continue;
+      const Tp = () => edgeH(i, j), B = () => edgeH(i, j + 1), Lf = () => edgeV(i, j), R = () => edgeV(i + 1, j);
+      switch (c) {
+        case 1: case 14: link(Lf(), Tp()); break;
+        case 2: case 13: link(Tp(), R()); break;
+        case 3: case 12: link(Lf(), R()); break;
+        case 4: case 11: link(R(), B()); break;
+        case 6: case 9: link(Tp(), B()); break;
+        case 7: case 8: link(Lf(), B()); break;
+        case 5: link(Lf(), Tp()); link(R(), B()); break;
+        case 10: link(Tp(), R()); link(B(), Lf()); break;
+      }
+    }
+    const rings = [], seen = new Set();
+    for (const start of next.keys()) {
+      if (seen.has(start)) continue;
+      const ring = []; let prev = -1, cur = start;
+      while (cur !== undefined && !seen.has(cur)) {
+        seen.add(cur); ring.push(pt.get(cur));
+        const n = next.get(cur); const nx = n[0] === prev ? n[1] : n[0];
+        prev = cur; cur = nx;
+      }
+      if (ring.length > 2) rings.push(ring);
+    }
+    return rings;
   }
 
   // ---------- best areas for hunted items ----------
@@ -219,34 +313,59 @@
       const [t1, c1] = THERMAL[i];
       if (t <= t1) {
         const [t0, c0] = THERMAL[i - 1], k = (t - t0) / (t1 - t0);
-        return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * k)).join(",")})`;
+        return c0.map((v, j) => Math.round(v + (c1[j] - v) * k));
       }
     }
-    return "rgb(214,34,26)";
+    return THERMAL[THERMAL.length - 1][1];
   }
-  // Best-area circles live in their own SVG pane with a "goo" filter: blur, then a sharp alpha threshold.
-  // Single circles stay crisp; circles that nearly touch melt together with a soft neck, like wax in a lava lamp.
-  const AREA_RADIUS = 45;
+  // Best-area circles, merged like wax in a lava lamp. Each circle adds a smooth bump to a field, and the
+  // merged shape is wherever the field passes the value a lone circle has at its edge: lone circles stay
+  // exact, and circles that nearly touch grow a soft neck between them. All of it is drawn once per change
+  // (a small color canvas, clipped by the shape's vector outline), so panning and zooming cost nothing extra.
+  const AREA_RADIUS = 45, AREA_REACH = AREA_RADIUS * 1.6;
+  const CP = 4; // color-pixel size of the area canvas, in app units
   map.createPane("areas").style.zIndex = 370;
-  const gooRenderer = L.svg({ pane: "areas", padding: 0.5 });
-  map.addLayer(gooRenderer);
+  map.getPane("areas").style.pointerEvents = "none";
   const NS = "http://www.w3.org/2000/svg";
-  gooRenderer._container.insertAdjacentHTML("afterbegin", `<defs><filter id="goo" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-    <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/>
-    <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11" result="goo"/>
-    <feMorphology in="goo" operator="erode" radius="1.5" result="inner"/>
-    <feComposite in="goo" in2="inner" operator="out" result="edge"/>
-    <feComponentTransfer in="edge" result="rim"><feFuncR type="linear" slope="0.72"/><feFuncG type="linear" slope="0.72"/><feFuncB type="linear" slope="0.72"/></feComponentTransfer>
-    <feComponentTransfer in="goo" result="fill"><feFuncA type="linear" slope="0.62"/></feComponentTransfer>
-    <feMerge><feMergeNode in="fill"/><feMergeNode in="rim"/></feMerge>
-  </filter></defs>`);
-  gooRenderer._rootGroup.setAttribute("filter", "url(#goo)");
-  // The blur is in screen pixels, so scale it with zoom to keep the same melt at every zoom level.
-  function setGoo() {
-    const px = AREA_RADIUS * Math.pow(2, map.getZoom());
-    gooRenderer._container.querySelector("feGaussianBlur").setAttribute("stdDeviation", (px * 0.32).toFixed(1));
+  const clipSvg = document.createElementNS(NS, "svg");
+  clipSvg.setAttribute("width", 0); clipSvg.setAttribute("height", 0); clipSvg.style.position = "absolute";
+  clipSvg.innerHTML = `<clipPath id="area-clip" clipPathUnits="objectBoundingBox"><path/></clipPath>`;
+  document.body.appendChild(clipSvg);
+  const areaCanvas = document.createElement("canvas");
+  areaCanvas.width = Math.ceil(W / CP); areaCanvas.height = Math.ceil(H / CP);
+  areaCanvas.style.clipPath = "url(#area-clip)";
+  const areaOverlay = L.svgOverlay(areaCanvas, IMG, { pane: "areas", interactive: false });
+  const rimRenderer = L.canvas({ pane: "areas", padding: 0.3 });
+  const rimLayer = L.layerGroup();
+  let areaKey = "";
+  function updateAreas(P) {
+    const maxSum = Math.max(0.001, ...P.ranked.map((r) => r.sum));
+    const circles = P.ranked.map((r) => ({ x: window.SPOTS[r.spot][0], y: window.SPOTS[r.spot][1], t: r.sum / maxSum }));
+    const key = circles.map((c) => `${c.x},${c.y},${c.t.toFixed(2)}`).join("|");
+    if (key === areaKey) return;
+    areaKey = key;
+    rimLayer.clearLayers();
+    if (!circles.length) { areaOverlay.remove(); rimLayer.remove(); return; }
+    // 1. The field, and a heat-weighted field for blending colors where circles meet.
+    const { f, ft, box } = blobField(circles.map((c) => [c.x, c.y, c.t]), AREA_REACH);
+    // 2. Colors, a little past the outline so the clip edge never shows a gap.
+    const ctx = areaCanvas.getContext("2d"), img = ctx.createImageData(areaCanvas.width, areaCanvas.height);
+    for (let y = 0; y < areaCanvas.height; y++) for (let x = 0; x < areaCanvas.width; x++) {
+      const k = Math.min(FH - 1, Math.round((y + 0.5) * CP / G)) * FW + Math.min(FW - 1, Math.round((x + 0.5) * CP / G));
+      if (f[k] < AREA_T * 0.25) continue;
+      const rgb = thermal(ft[k] / f[k]), o = (y * areaCanvas.width + x) * 4;
+      img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 158;
+    }
+    ctx.putImageData(img, 0, 0);
+    // 3. The outline, used both to clip the colors and to draw a thin rim.
+    const rings = blobRings(f, AREA_T, box);
+    clipSvg.querySelector("path").setAttribute("d", rings.map((r) => "M" + r.map(([x, y]) => `${(x / W).toFixed(5)} ${(y / H).toFixed(5)}`).join("L") + "Z").join(""));
+    clipSvg.querySelector("path").setAttribute("clip-rule", "evenodd");
+    L.polygon(rings.map((r) => [r.map(ll)]), { renderer: rimRenderer, fill: false, color: "#2e2418", opacity: 0.5, weight: 1.25, smoothFactor: 0.4, interactive: false }).addTo(rimLayer);
+    if (!areaOverlay._map) areaOverlay.addTo(map);
+    if (!rimLayer._map) rimLayer.addTo(map);
   }
-  map.on("zoomend", setGoo); setGoo();
+
   function renderPlan() {
     const el = $("#plan"), P = plan();
     if (!P.items.length) {
@@ -269,18 +388,10 @@
   function drawPlan(fit) {
     habLayer.clearLayers(); pinLayer.clearLayers();
     const P = plan(), top = P.ranked.slice(0, 6);
-    const maxSum = Math.max(0.001, ...P.ranked.map((r) => r.sum));
-    // Coolest first, so the hottest areas sit on top where circles overlap.
-    [...P.ranked].reverse().forEach((r) => {
-      const rank = P.ranked.indexOf(r) + 1;
-      L.circle(ll(window.SPOTS[r.spot]), { radius: AREA_RADIUS, renderer: gooRenderer, stroke: false, fillColor: thermal(r.sum / maxSum), fillOpacity: 1 })
-        .bindTooltip(`<b>${rank}. ${esc(r.spot)}</b><br>${r.animals.length} of ${P.animals.length}: ${esc(r.animals.map(showName).join(", "))}`, { direction: "top", sticky: true })
-        .on("click", () => pickArea(r.spot)).addTo(planLayer);
-    });
+    shownPlan = P;
     top.forEach((r, i) => {
       const on = area === r.spot;
       L.marker(ll(window.SPOTS[r.spot]), { icon: L.divIcon({ className: "", html: `<div class="area-pin${on ? " on" : ""}">${i + 1}</div>`, iconSize: [22, 22] }), zIndexOffset: on ? 900 : 500 - i })
-        .bindTooltip(`<b>${i + 1}. ${esc(r.spot)}</b><br>${r.animals.length} of ${P.animals.length}: ${esc(r.animals.map(showName).join(", "))}`, { direction: "top", offset: [0, -10] })
         .on("click", () => pickArea(r.spot)).addTo(planLayer);
     });
     for (const k of P.legs) if (window.LEGENDARY[k]) legPin(k, false).addTo(pinLayer);
@@ -288,6 +399,36 @@
     if (area) map.flyTo(ll(window.SPOTS[area]), Math.max(map.getZoom(), 0.75), { duration: 0.6 });
     else if (P.animals.length || P.legs.length) map.flyToBounds(L.latLngBounds(IMG).pad(-0.12), { duration: 0.6 });
   }
+  // One shared tooltip for the areas: the area nearest the cursor wins, so overlapping areas never stack tooltips.
+  let shownPlan = null, tipSpot = null;
+  const areaTip = L.tooltip({ className: "area-tip", opacity: 1 });
+  function spotAt(latlng) {
+    if (st.ui.tab !== "tracker" || !shownPlan) return null;
+    let best = null, bd = AREA_RADIUS;
+    for (const r of shownPlan.ranked) {
+      const [sx, sy] = window.SPOTS[r.spot], d = Math.hypot(latlng.lng - sx, -latlng.lat - sy);
+      if (d <= bd) { bd = d; best = r; }
+    }
+    return best;
+  }
+  function hideTip() { if (tipSpot) { map.closeTooltip(areaTip); tipSpot = null; } map.getContainer().style.cursor = ""; }
+  map.on("mousemove", (e) => {
+    const r = spotAt(e.latlng);
+    if (!r) return hideTip();
+    map.getContainer().style.cursor = "pointer";
+    if (tipSpot === r.spot) return;
+    tipSpot = r.spot;
+    const P = shownPlan, rank = P.ranked.indexOf(r) + 1, size = map.getSize();
+    const p = map.latLngToContainerPoint(ll(window.SPOTS[r.spot]));
+    // Open toward the roomiest side, and never wider than 35% of the map.
+    const dir = p.x < size.x * 0.22 ? "right" : p.x > size.x * 0.78 ? "left" : p.y < size.y * 0.45 ? "bottom" : "top";
+    areaTip.options.direction = dir;
+    areaTip.options.offset = { top: [0, -16], bottom: [0, 16], left: [-16, 0], right: [16, 0] }[dir];
+    areaTip.setLatLng(ll(window.SPOTS[r.spot])).setContent(`<div class="tip-body" style="max-width:${Math.round(size.x * 0.35)}px"><b>${rank}. ${esc(r.spot)}</b> · ${r.animals.length} of ${P.animals.length}<br>${esc(r.animals.map(showName).join(", "))}</div>`);
+    map.openTooltip(areaTip);
+  });
+  map.on("mouseout", hideTip);
+  map.on("click", (e) => { if (!e.originalEvent.altKey) { const r = spotAt(e.latlng); if (r) pickArea(r.spot); } });
   function pickArea(spot) {
     area = area === spot ? null : spot;
     renderPlan(); drawMap(true);
@@ -419,5 +560,12 @@
   window.addEventListener("storage", (e) => { if (e.key === KEY) location.reload(); });
 
   render();
+  // Trace every habitat while the browser is idle, so hovering the list never waits on it.
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 50));
+  const todo = Object.keys(HAB);
+  (function warm(dl) {
+    while (todo.length && dl.timeRemaining() > 4) { const k = todo.shift(); if (!hlCache.has(k)) hlCache.set(k, habRings(HAB[k].pts)); }
+    if (todo.length) idle(warm);
+  })({ timeRemaining: () => 0 });
   if (st.ui.pick || st.ui.tab === "tracker") drawMap(true);
 })();
