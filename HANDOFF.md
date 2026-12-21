@@ -10,7 +10,7 @@ A web app for tracking RDR2 story-mode Trapper items and Pearson camp upgrades. 
   - `LEGENDARY`: hunt start points from the guide. `TRAPPERS`: the trapper's stalls. `NAMES`: display names.
   - `RENAMED`: old item ids mapped to new ones. An item's id comes from its name, so add an entry here when you rename one, or saved progress for it is lost.
 - `habitats.js`: generated. Type and habitat points for 74 animals from the official guide's maps, packed as text (the format is explained in the file; `points()` in `app.js` reads it).
-- `map-data.js`: generated from `map.jpg` by `tools/map/`. Roads, rails, water, buildings and lettering as shapes.
+- `map-data.js`: generated from `map.jpg` by `tools/map/`. Roads, rails and borders as centre lines, water and buildings as shapes, names as letters from real fonts.
 - `map.js`: the map engine (WebGL2, no library). Camera, input, drawing, pins. It knows nothing about pelts.
 - `app.js`: state, lists, Best Areas, and what to show on the map.
 - `styles.css`: shadcn-style tokens in a palette sampled from the map.
@@ -20,10 +20,10 @@ A web app for tracking RDR2 story-mode Trapper items and Pearson camp upgrades. 
 Coordinates everywhere are map units: 2000 x 1883, origin top-left. One unit is 5 pixels of `map.jpg`.
 
 ## How the map works
-- **Two ways of drawing.** Zoomed out, it draws a mip-mapped picture of the shapes that the graphics chip makes once at startup. Zoomed in, it draws the shapes themselves (outlines as triangle fans that flip the stencil buffer), only for the visible tiles.
-- **Weight:** roads and rails get slimmer as you zoom in (`slim`), by pushing each outline inward in the shader.
-- **Names** keep their size on screen. The most important claim space first; the rest fade in when there's room (`layoutLabels`).
-- **Water** has engraved lines that follow the shore, from a distance map worked out once after loading.
+- **Lines are strokes, not outlines.** Each road, rail or border is a centre line that becomes a ribbon, and the shader gives it width, round ends, dashes, railway dots and a slightly worn edge. The `STROKES` table sets all of that per kind, plus the thinnest it may get and the zoom where it fades in. The wear only shows on lines more than a few pixels wide, and never on the names.
+- **Water and buildings** are filled shapes with a stroke around them. The water is cut into tiles, and only the visible ones are drawn.
+- **Names** keep their size on screen. The most important claim space first; the rest fade in when there's room (`layoutLabels`). Each name also has a small offset for every zoom step, worked out by `tools/map/redraw/spots.py`, so it slides clear of rivers and roads instead of covering them. State, region and lake names are single letters that lie on the map and scale with it.
+- **Lakes and the coast** have engraved lines that follow the shore, from a distance map worked out once after loading.
 - **Habitats:** the guide's dots are blurred into a smooth field; the shader draws its outline, so the edge is crisp at any zoom, and one animal melts into the next.
 - **It only draws when something changes.** Keep it that way: no idle animation. If a device can't hold about 25 frames a second, it lowers the drawing resolution for the rest of the visit.
 - Without WebGL2 a plain canvas version takes over. Try it with `?canvas`.
@@ -40,7 +40,7 @@ Coordinates everywhere are map units: 2000 x 1883, origin top-left. One unit is 
 
 ## Decisions the user made (keep these)
 - **Design:** shadcn/ui-style, minimal and clean, in the RDR2 sepia palette. Headers, tabs, buttons, legend entries and part names (Pelt, Feather, Carcass, Antler) use Title Case. The selected tab or switch option is bold; the others are regular weight.
-- **Map:** a flat vector redraw of the user's own map image that stays sharp when zoomed in. No mountain shading: the user doesn't need it.
+- **Map:** a flat vector redraw of the user's own map image that stays sharp when zoomed in. It must look drawn, not traced: smooth curves, clear roads, rivers, lakes and towns, real type with no worn effect on it, and only a hint of rough ink on the strokes. No mountain shading: the user doesn't need it.
 - **Saving:** automatic `localStorage`, no Save button, no import/export. Losing progress is acceptable.
 - **Naming:** "Hunting" (bow icon), never "flag". Tabs are "Wildlife" and "Journal".
 - **Best areas** live in the Journal and follow the hunting marks, not in the Wildlife tab. Needed-part counts are still deferred to a future Planner module.

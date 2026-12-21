@@ -1,6 +1,6 @@
 // Keeps the tracker working with no connection, and makes repeat visits load straight from the device.
 // Bump VERSION when files are added or removed.
-const VERSION = "pelt-tracker-1";
+const VERSION = "pelt-tracker-3";
 const FILES = ["./", "index.html", "styles.css", "app.js", "map.js", "data.js", "habitats.js", "map-data.js", "favicon.svg", "manifest.webmanifest", "vendor/inter/inter.css", "vendor/inter/inter-latin.woff2", "vendor/inter/inter-latin-ext.woff2", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 
