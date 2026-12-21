@@ -197,19 +197,21 @@
       map.flyToBounds(b.pad(0.15), { duration: 0.6, maxZoom: 0.5 });
     }
   }
+  // Leaflet makes markers keyboard-focusable buttons but gives div icons no name; add one for screen readers.
+  const named = (m, label) => m.on("add", () => m.getElement()?.setAttribute("aria-label", label));
   function drawPins() {
     pinLayer.clearLayers();
     if (st.ui.mode !== "legendary") return;
     for (const a of visible()) {
       const on = st.ui.pick === a.key;
-      L.marker(ll(a.at), { icon: L.divIcon({ className: "", html: `<div class="leg-pin${on ? " on" : ""}"></div>`, iconSize: [16, 16] }), zIndexOffset: on ? 1000 : 0 })
+      named(L.marker(ll(a.at), { icon: L.divIcon({ className: "", html: `<div class="leg-pin${on ? " on" : ""}"></div>`, iconSize: [16, 16] }), zIndexOffset: on ? 1000 : 0 }), `${a.name} start point`)
         .bindTooltip(`<b>${esc(a.name)}</b><br>${esc(a.note)}`, { direction: "top", offset: [0, -8] })
         .on("click", () => pick(a.key)).addTo(pinLayer);
     }
   }
   function legPin(key, on) {
     const d = window.LEGENDARY[key];
-    return L.marker(ll(d.at), { icon: L.divIcon({ className: "", html: `<div class="leg-pin${on ? " on" : ""}"></div>`, iconSize: [16, 16] }), zIndexOffset: on ? 1000 : 0 })
+    return named(L.marker(ll(d.at), { icon: L.divIcon({ className: "", html: `<div class="leg-pin${on ? " on" : ""}"></div>`, iconSize: [16, 16] }), zIndexOffset: on ? 1000 : 0 }), `Legendary ${key} start point`)
       .bindTooltip(`<b>Legendary ${esc(key)}</b><br>${esc(d.note)}`, { direction: "top", offset: [0, -8] });
   }
   function drawMap(fit) {
@@ -472,7 +474,7 @@
     shownPlan = P;
     top.forEach((r, i) => {
       const on = area === r.spot;
-      L.marker(ll(window.SPOTS[r.spot]), { icon: L.divIcon({ className: "", html: `<div class="area-pin${on ? " on" : ""}">${i + 1}</div>`, iconSize: [22, 22] }), zIndexOffset: on ? 900 : 500 - i })
+      named(L.marker(ll(window.SPOTS[r.spot]), { icon: L.divIcon({ className: "", html: `<div class="area-pin${on ? " on" : ""}">${i + 1}</div>`, iconSize: [22, 22] }), zIndexOffset: on ? 900 : 500 - i }), `Best area ${i + 1}: ${r.spot}`)
         .on("click", () => pickArea(r.spot)).addTo(planLayer);
     });
     for (const k of P.legs) if (window.LEGENDARY[k]) legPin(k, false).addTo(pinLayer);
@@ -585,6 +587,13 @@
   const inGroup = (name) => ITEMS.filter((i) => i.src === st.ui.src && i.group === name);
 
   // ---------- shell ----------
+  // Arrow keys move between the Wildlife and Journal tabs, as screen reader users expect from a tab list.
+  $("[role=tablist]").addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const tabs = [...e.currentTarget.querySelectorAll("[role=tab]")];
+    const next = tabs[(tabs.indexOf(document.activeElement) + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+    e.preventDefault(); next.focus(); setTab(next.dataset.tab);
+  });
   function setTab(t) { st.ui.tab = t; save(); syncShell(); drawMap(t === "tracker"); }
   function syncShell() {
     for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-selected", b.dataset.tab === st.ui.tab);
